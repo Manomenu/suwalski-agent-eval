@@ -27,10 +27,13 @@ Agents commit and push only with [suwgit](https://github.com/Manomenu/suwgit) (`
 - For people: recipes also live in a module of the whole repository beside `justfile` (`tmux-dev.just`, `secrets.just`).
 - For agents: a script in `scripts/.internal/`, or in `Suwageval.Gate/scripts/` when it checks quality; a recipe calls it. The gate is
   `suwgate` (`Suwageval.Web/node_modules/.bin/suwgate`), configured in `suwgate.yml`; `suwgate dev` runs the local database and server.
-- `suwgate step e2e -- --headed` after changing anything a user clicks; `just check` (the full `suwgate check`, with this checkout's databases and the browser tests) before calling a change done.
+- `suwgate step e2e -- --headed` after changing anything a user clicks; the full gate in CI also runs them, against a fresh database of their own.
 
 ## Rules
 
+- Take from suwgate everything that fits this repository: its profiles, guards and guard sets, hooks, the dev stack, the CI workflow, the
+  dashboard, and what each new version brings. Take nothing by force and nothing for later: no profile, guard set, step or setting that has
+  nothing to check here today.
 - No dependency, setting or service "for later", no abstraction before the second use.
 - A dependency against the layers means the code is in the wrong place.
 - What the repo can prove, the gate proves: the server stays thin and does not validate its own committed files at start-up.
