@@ -1,6 +1,4 @@
 import "./index.css";
-import "./app.css";
-import "./print/print.css";
 
 import { ErrorBoundary } from "@maniumek/suwfrontkit";
 import { createQueryClient } from "@maniumek/suwfrontkit/query";

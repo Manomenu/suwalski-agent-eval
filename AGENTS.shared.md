@@ -8,11 +8,18 @@ repository's own `AGENTS.md` adds what is only its own, and wins where it says o
 
 - For people: a recipe in `justfile` with a one-line description; `just` lists them. A recipe only calls a script or a command,
   and a script answers `--help` with a usage text printed by the script, never with header comments.
-- While working, `suwgate check --quick`, and `suwgate step <step> [-- <tool args>]` runs one step (`suwgate step` lists them);
-  `suwgate check` before calling a change done. `AGENTS.md` says how this repository runs suwgate.
-- Test last: finish every change of the task, then run the full gate once and push once, so CI runs once. After a red run, fix all
-  it shows, rerun only the tests that failed, and the full gate once when they pass. Quick checks of the part you change (its unit
-  tests, the type checker, one step) are fine while building.
+- A task ends in one of two: a pull request with its PR proof, or a page that clears up what is unclear (a spec, a plan, an
+  explanation). The owner reads pages and approves pull requests; nobody watches CI.
+- While building, on a feature branch: `suwgate check --quick` runs after every turn, and `suwgate step <step> [-- <tool args>]` runs
+  one step (`suwgate step` lists them). The full gate runs only in CI: an agent never runs `suwgate check` itself. `AGENTS.md` says
+  how this repository runs suwgate.
+- Done building? `/suwgate:ship`: a small change gets the gate only, a normal one also simplify and review, a careful one cannot drop the review.
+  It runs `suwgate ship` (every step of the gate except the e2e tests that did not change, which writes the ship record), pushes, opens the pull request,
+  waits for CI, fixes a red run and writes the PR proof. A push or a pull
+  request without a ship record for its commit is refused; a person without the plugin runs `suwgate ship` before pushing.
+- What the PR proof shows, by the kind of change: a refactor, optimisation, performance or stability change none ("behaviour
+  unchanged"); a UI change screenshots and video, before and after; a behaviour change one scenario, before and after; a new
+  feature the behaviour after.
 - KISS and YAGNI first: a repository grows only when a real need shows up; one developer maintains it after hours. When in doubt,
   leave it out, and say in the change what was left out and why.
 - Plan a change by listing what it makes obsolete, and delete that first, in the same change.
@@ -20,6 +27,16 @@ repository's own `AGENTS.md` adds what is only its own, and wins where it says o
   `AGENTS.md` only for what none of these can check.
 - A guard's message states the fix. Never weaken a guard to make a change pass: fix the change.
 - Mutation tests run only when a person asks for them: an agent neither runs nor proposes them on its own.
+- `suwgate stats` shows what the gate caught and how long it took: read it before proposing a new guard or calling one useless.
+- `suwgate doctor` checks that the main branch takes only a change whose gate passed in CI. It is read-only: the owner fixes what
+  it reports.
+- Holdout scenarios live outside the repository and run in CI only. A red `holdout` step names the scenarios that failed: fix the
+  behaviour, never ask to see or change a scenario, and never write a test meant to stand in for one.
+- `guardSets`: the guards of no set always run, and a set is taken in `suwgate.yml`, which an agent never edits.
+- `suwgate dashboard` writes one read-only page with what the gate caught, the wall, the criteria and the cleaning: run it to show the
+  owner the state of the repository, never to check it (it is not a gate run). `/suwgate:garden` ends with `suwgate garden-ran <kind>=<count> ...`.
+  An agent answers questions about the gate's state from `suwgate dashboard --json`; the suwgate plugin's `insights` skill says how to read it.
+  Plain `suwgate dashboard` ends; `suwgate dashboard --serve` does not, so an agent starts it only in the background and only when the owner asks.
 
 ## Git
 
@@ -41,8 +58,10 @@ cannot see:
 
 - Set ids with `vdoc.py ids`, never by hand: a dropped id is never reused, an id is never renumbered.
 - A criterion no automated check can prove is a wrong criterion: ask the owner, never keep it unguarded.
-- A criterion gets the lightest check that can fail for it: a plain unit test before anything that needs a server, a browser or a
-  screenshot, which cover only what nothing lighter can.
+- A criterion is guarded by a test at the public boundary: the UI through a headless browser (a real browser only for how it looks),
+  the HTTP API, the CLI, or the public API of a library. That test is also what the PR proof records. A promise only a unit test
+  can reach is not a product criterion: it leaves the spec, and its unit test stays, without an id. Unit tests are the quick
+  checks of the quick gate. A repository makes this loud with `boundaryOnly` of the `criteria-ran` step once its criteria moved.
 - A criterion that promises something for every member of a set that grows (every event, role, page, component) is guarded by
   structure, not by examples: a type derived from the set's source, so a new member is a compile error until it is handled, or a
   test that walks every member, from the source or the rendered structure. A test that names the members it checks lets the next

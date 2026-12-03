@@ -1,2 +1,4 @@
 @import "tailwindcss";
 @import "@maniumek/suwfrontkit/theme.css";
+@import "./app.css";
+@import "./print/print.css";

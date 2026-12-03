@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec Suwageval.Web/node_modules/.bin/suwgate hook pre-push
