@@ -36,7 +36,7 @@ export function App() {
         >
             <ReportAgentContext value={setAgentOfPage}>
                 <div style={{ maxWidth: contentMaxWidth(page.kind) }} className="print-content">
-                    <ErrorBoundary key={window.location.pathname} fallback={PageFailed}>
+                    <ErrorBoundary resetKey={window.location.pathname} fallback={PageFailed}>
                         {page.kind === "agents" && <AgentsPage />}
                         {page.kind === "agentEvaluation" && <EvaluationPage name={page.name} />}
                         {page.kind === "agentMonitoring" && <MonitoringPage name={page.name} />}
