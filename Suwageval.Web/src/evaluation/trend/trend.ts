@@ -1,4 +1,5 @@
 import { seriesColor as chartSeriesColor, type ChartChange } from "../../charts/chartStyle";
+import { TURN_TIME_METRIC, type MetricUnit } from "../../format/metrics";
 import { percentValue, seconds } from "../../format/numbers";
 import { type RunPassRates } from "./api";
 
@@ -52,27 +53,54 @@ export function trendSeries(points: RunPassRates[]): string[] {
 
 const limitedTo = (point: RunPassRates) => point.limitedToTags ?? [];
 
+function runRow(point: RunPassRates): TrendRow {
+    return {
+        [RUN_KEY]: point.runId,
+        [LABEL_KEY]: shortDate(point.createdAt),
+        [DETAILS_KEY]: [
+            limitedTo(point).length === 0 ? "all scenarios" : `tags ${limitedTo(point).join(", ")}`,
+            point.versionLabel?.trim() ? point.versionLabel : "no label",
+            point.modelNames.join(", "),
+        ]
+            .filter((part) => part !== "")
+            .join(" · "),
+        [RECHECK_KEY]: point.recheckedBy ?? null,
+    };
+}
+
 export function trendRows(points: RunPassRates[], measure: Measure = passRateMeasure): TrendRow[] {
     const series = trendSeries(points);
     return points.map((point) => {
-        const row: TrendRow = {
-            [RUN_KEY]: point.runId,
-            [LABEL_KEY]: shortDate(point.createdAt),
-            [DETAILS_KEY]: [
-                limitedTo(point).length === 0 ? "all scenarios" : `tags ${limitedTo(point).join(", ")}`,
-                point.versionLabel?.trim() ? point.versionLabel : "no label",
-                point.modelNames.join(", "),
-            ]
-                .filter((part) => part !== "")
-                .join(" · "),
-            [RECHECK_KEY]: point.recheckedBy ?? null,
-        };
+        const row = runRow(point);
         for (const name of series) {
             const reading: Reading | undefined =
                 name === ALL_SERIES ? (limitedTo(point).length === 0 ? point : undefined) : point.tags.find((tag) => tag.tag === name);
             row[name] = reading === undefined ? null : measure(reading);
         }
         return row;
+    });
+}
+
+export const METRIC_SERIES = ["Median", "P90"] as const;
+
+export function metricNames(points: readonly RunPassRates[]): string[] {
+    const names = points.flatMap((point) => (point.metrics ?? []).map((metric) => metric.name));
+    return [...new Set(names)].filter((name) => name !== TURN_TIME_METRIC);
+}
+
+export function metricUnit(points: readonly RunPassRates[], name: string): MetricUnit {
+    return points.flatMap((point) => point.metrics ?? []).find((metric) => metric.name === name)?.unit ?? "ms";
+}
+
+export function withMetric(points: RunPassRates[], name: string): RunPassRates[] {
+    return points.filter((point) => (point.metrics ?? []).some((metric) => metric.name === name && metric.median != null));
+}
+
+export function metricRows(points: RunPassRates[], name: string): TrendRow[] {
+    return points.map((point) => {
+        const metric = (point.metrics ?? []).find((candidate) => candidate.name === name);
+        const shown = (value: number | null | undefined) => (value == null ? null : metric?.unit === "ms" ? value / 1000 : value);
+        return { ...runRow(point), Median: shown(metric?.median), P90: shown(metric?.p90) };
     });
 }
 

@@ -67,6 +67,9 @@ public static class CheckRules
             case MessageCountCheck count:
                 AddMessageCountProblems(problems, count, path);
                 break;
+            case MetricCheck metric:
+                AddMetricProblems(problems, metric, path);
+                break;
             case JudgeCheck judge:
                 if (string.IsNullOrWhiteSpace(judge.Criteria))
                 {
@@ -78,6 +81,7 @@ public static class CheckRules
             default:
                 throw new ArgumentException($"No rules for {check.GetType().Name}.", nameof(check));
         }
+        AddDuringProblems(problems, check, path);
         return problems;
     }
 
@@ -110,6 +114,12 @@ public static class CheckRules
         }
     }
 
+    public static string? DuringEvent(CheckInput check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return check.Where?.During?.Event;
+    }
+
     public static bool HoldsJudge(JsonElement expected) =>
         expected.ValueKind switch
         {
@@ -124,6 +134,13 @@ public static class CheckRules
             or JsonValueKind.Null => false,
             _ => false,
         };
+
+    public static IReadOnlyList<CheckProblem> MatcherProblems(JsonElement? expected, string path)
+    {
+        var problems = new List<CheckProblem>();
+        AddMatcherProblems(problems, expected, path);
+        return problems;
+    }
 
     private static void AddMatcherProblems(List<CheckProblem> problems, JsonElement? expected, string path)
     {
@@ -231,6 +248,70 @@ public static class CheckRules
         if (hasExamples && (examples.ValueKind != JsonValueKind.Array || examples.GetArrayLength() == 0))
         {
             problems.Add(new CheckProblem($"{path}.{Examples}", "The examples are a non-empty list of values."));
+        }
+    }
+
+    private static void AddDuringProblems(List<CheckProblem> problems, CheckInput check, string path)
+    {
+        if (check.Where?.During is not { } during)
+        {
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(during.Event))
+        {
+            problems.Add(new CheckProblem($"{path}.where.during.event", "during names the event type that opens the state."));
+        }
+        AddMatcherProblems(problems, during.Data, $"{path}.where.during.data");
+        if (during.Data is { } data && HoldsJudge(data))
+        {
+            problems.Add(
+                new CheckProblem(
+                    $"{path}.where.during.data",
+                    $"'{JudgeKey}' cannot open a state: a model would be asked about every event; use a $pattern or a literal value."
+                )
+            );
+        }
+        var judged = check switch
+        {
+            JudgeCheck => true,
+            ToolCalledCheck called => IsJudgedBy(called.Args) || IsJudgedBy(called.Result),
+            EventCheck emitted => IsJudgedBy(emitted.Data),
+            _ => false,
+        };
+        if (judged)
+        {
+            problems.Add(
+                new CheckProblem(
+                    $"{path}.where.during",
+                    "A check a model judges cannot be limited to a span: leave out 'during', or judge with a text, a $pattern or a literal value."
+                )
+            );
+        }
+    }
+
+    private static bool IsJudgedBy(JsonElement? expected) => expected is { } json && HoldsJudge(json);
+
+    private static void AddMetricProblems(List<CheckProblem> problems, MetricCheck metric, string path)
+    {
+        if (string.IsNullOrWhiteSpace(metric.Metric))
+        {
+            problems.Add(new CheckProblem($"{path}.metric", "A metric check names a metric of agent.yaml."));
+        }
+        if (metric.Min is null && metric.Max is null)
+        {
+            problems.Add(new CheckProblem(path, "A metric check needs at least one of 'min', 'max'."));
+        }
+        if (metric.Min is { } min && !double.IsFinite(min))
+        {
+            problems.Add(new CheckProblem($"{path}.min", "min is a number."));
+        }
+        if (metric.Max is { } max && !double.IsFinite(max))
+        {
+            problems.Add(new CheckProblem($"{path}.max", "max is a number."));
+        }
+        if (metric.Min > metric.Max)
+        {
+            problems.Add(new CheckProblem($"{path}.min", "min is above max, so no value can pass."));
         }
     }
 

@@ -18,6 +18,7 @@ public static class AgentRules
             problems.Add(("acGuardrailRetryLimit", retryLimit));
         }
         problems.AddRange(RegressionRules.Problems(definition.Regression));
+        problems.AddRange(MetricRules.Problems(definition.Metrics));
         problems.AddRange(FeatureRules.Problems(definition.Features));
         return problems;
     }

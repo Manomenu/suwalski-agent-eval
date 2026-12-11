@@ -16,5 +16,8 @@ public sealed record AgentDefinition
 
     public RegressionSettings? Regression { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<MetricDefinition>? Metrics { get; init; }
+
     public AgentFeatures? Features { get; init; }
 }

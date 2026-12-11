@@ -9,6 +9,9 @@ import {
     asTrendRow,
     hasRechecks,
     measuredSeries,
+    metricNames,
+    metricRows,
+    withMetric,
     recentTags,
     seriesColor,
     shownSeries,
@@ -206,5 +209,27 @@ describe("runChanges", () => {
         const charted = trendRows(runs).filter((row) => row[RUN_KEY] !== "r2");
 
         expect(runChanges(runs, charted)).toEqual([]);
+    });
+});
+
+describe("the metrics of the runs", () => {
+    const answer = (median: number | null, p90: number | null) => ({ name: "answer-time", unit: "ms" as const, count: 3, median, p90 });
+    const turn = { name: "turn-time", unit: "ms" as const, count: 3, median: 1000, p90: 2000 };
+    const withMetrics = (id: string, metrics: NonNullable<RunPassRates["metrics"]>): RunPassRates => ({ ...point(id, 1, []), metrics });
+
+    it("names the agent's metrics and leaves out the turn time, which has a chart of its own", () => {
+        expect(metricNames([withMetrics("a", [answer(1, 2), turn])])).toEqual(["answer-time"]);
+    });
+
+    it("draws only runs that measured the metric, its median and P90 in seconds", () => {
+        const runs = [withMetrics("a", [answer(2000, 2600)]), withMetrics("b", [answer(null, null)]), withMetrics("c", [])];
+        const measured = withMetric(runs, "answer-time");
+        expect(measured.map((run) => run.runId)).toEqual(["a"]);
+        expect(metricRows(measured, "answer-time").map((row) => [row["Median"], row["P90"]])).toEqual([[2, 2.6]]);
+    });
+
+    it("plots a sub-100 ms metric unrounded, not as zero", () => {
+        const runs = [withMetrics("a", [answer(40, 60)])];
+        expect(metricRows(runs, "answer-time").map((row) => [row["Median"], row["P90"]])).toEqual([[0.04, 0.06]]);
     });
 });

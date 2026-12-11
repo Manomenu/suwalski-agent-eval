@@ -2407,6 +2407,15 @@
               }
             ]
           },
+          "metrics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MetricDefinition"
+            }
+          },
           "features": {
             "oneOf": [
               {
@@ -2534,6 +2543,15 @@
                 "$ref": "#/components/schemas/RegressionSettings"
               }
             ]
+          },
+          "metrics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MetricDefinition"
+            }
           },
           "features": {
             "$ref": "#/components/schemas/AgentFeatures"
@@ -2833,6 +2851,28 @@
           "Removed"
         ]
       },
+      "CheckDuring": {
+        "required": [
+          "event"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "CheckHistoryPoint": {
         "required": [
           "runId",
@@ -2889,6 +2929,9 @@
             "$ref": "#/components/schemas/CheckInputMessageCountCheck"
           },
           {
+            "$ref": "#/components/schemas/CheckInputMetricCheck"
+          },
+          {
             "$ref": "#/components/schemas/CheckInputJudgeCheck"
           }
         ],
@@ -2902,6 +2945,7 @@
             "cited": "#/components/schemas/CheckInputCitedCheck",
             "text": "#/components/schemas/CheckInputTextCheck",
             "message-count": "#/components/schemas/CheckInputMessageCountCheck",
+            "metric": "#/components/schemas/CheckInputMetricCheck",
             "judge": "#/components/schemas/CheckInputJudgeCheck"
           }
         }
@@ -3206,6 +3250,76 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "key": {
+            "type": "string"
+          },
+          "scenarioKey": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "where": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckWhere"
+              }
+            ]
+          },
+          "passThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "samples": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckInputMetricCheck": {
+        "required": [
+          "metric",
+          "stat",
+          "key",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "metric"
+            ],
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "stat": {
+            "$ref": "#/components/schemas/MetricStat"
+          },
+          "min": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "max": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           },
           "key": {
             "type": "string"
@@ -3619,6 +3733,16 @@
           },
           "message": {
             "type": "string"
+          },
+          "metric": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetricJudgement"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -3639,6 +3763,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "during": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckDuring"
+              }
             ]
           }
         },
@@ -3828,6 +3962,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricPoint"
+            }
           },
           "medianChange": {
             "oneOf": [
@@ -4486,6 +4626,165 @@
           "user",
           "assistant"
         ]
+      },
+      "MetricDefinition": {
+        "required": [
+          "name",
+          "description",
+          "event",
+          "value",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "value": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MetricUnit"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MetricJudgement": {
+        "required": [
+          "unit",
+          "stat",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "$ref": "#/components/schemas/MetricUnit"
+          },
+          "stat": {
+            "$ref": "#/components/schemas/MetricStat"
+          },
+          "min": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "max": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "statistic": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MetricPoint": {
+        "required": [
+          "name",
+          "unit",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MetricUnit"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "median": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "p90": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MetricSource": {
+        "enum": [
+          "agent",
+          "suwageval"
+        ]
+      },
+      "MetricStat": {
+        "enum": [
+          "median",
+          "p90",
+          "max"
+        ]
+      },
+      "MetricUnit": {
+        "enum": [
+          "ms",
+          "count"
+        ]
+      },
+      "MetricValue": {
+        "required": [
+          "metric",
+          "index",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "MistakeCode": {
         "enum": [
@@ -5250,6 +5549,57 @@
         },
         "additionalProperties": false
       },
+      "RunMetric": {
+        "required": [
+          "name",
+          "description",
+          "unit",
+          "source",
+          "values",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MetricUnit"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MetricSource"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "median": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "p90": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "RunOrigin": {
         "required": [
           "clean",
@@ -5368,6 +5718,12 @@
             ],
             "format": "double"
           },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricPoint"
+            }
+          },
           "tags": {
             "type": "array",
             "items": {
@@ -5455,6 +5811,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunMetric"
+            }
           },
           "gate": {
             "oneOf": [
@@ -5696,6 +6058,12 @@
           },
           "endedByUser": {
             "type": "boolean"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricValue"
+            }
           },
           "undeclared": {
             "type": "array",
@@ -6348,6 +6716,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricPoint"
+            }
           }
         },
         "additionalProperties": false

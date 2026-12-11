@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Suwageval.AgentSdk;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 using Suwageval.Server.Evaluation.Checks;
 using Suwageval.Server.Judges;
@@ -16,6 +17,7 @@ internal static class CheckEvaluation
         CheckInput input,
         ScenarioContent scenario,
         Trace trace,
+        IReadOnlyList<MetricDefinition> metrics,
         CancellationToken cancellationToken
     )
     {
@@ -23,7 +25,7 @@ internal static class CheckEvaluation
         {
             JudgeCheck judgeCheck => await judge.JudgeAsync(judgeCheck, scenario.Conversation, trace, cancellationToken),
             _ when CheckEvaluator.JudgedByModel(input) => await argumentJudge.JudgeAsync(input, trace, cancellationToken),
-            _ => CheckEvaluator.Evaluate(input, trace),
+            _ => CheckEvaluator.Evaluate(input, trace, metrics),
         };
         return new NewCheckResult(
             row.Id,
@@ -32,7 +34,8 @@ internal static class CheckEvaluation
             JsonSerializer.Serialize(verdict.Evidence, ContractJson.Options),
             verdict.Message,
             verdict.NotJudged,
-            verdict.ModelName
+            verdict.ModelName,
+            verdict.Metric is null ? null : JsonSerializer.Serialize(verdict.Metric, ContractJson.Options)
         );
     }
 

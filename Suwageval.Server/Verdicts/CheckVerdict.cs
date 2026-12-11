@@ -1,4 +1,5 @@
 using Suwageval.AgentSdk.Conversations;
+using Suwageval.Contracts.Runs;
 
 namespace Suwageval.Server.Verdicts;
 
@@ -7,5 +8,6 @@ internal sealed record CheckVerdict(
     IReadOnlyList<ConversationItem> Evidence,
     string Message,
     bool NotJudged = false,
-    string? ModelName = null
+    string? ModelName = null,
+    MetricJudgement? Metric = null
 );

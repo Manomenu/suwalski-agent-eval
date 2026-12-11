@@ -19,8 +19,8 @@ The server has one interface, its HTTP API. Three users reach it:
   (so on a laptop the CLI needs `just web` running too). The agent's address for `validate` and `run` is `--endpoint`, else
   `SUWAGEVAL_ENDPOINT_URL`, else `endpointUrl` in `agent.yaml` (`run`: else the registered endpoint).
 - **The results are read on the web, and on stdout.** `suwageval run --wait` prints what was compared with, the regressions and new failing
-  checks first, then the totals and the link to the run's page; it exits 0 unless a check regressed or is new and failing
-  (1; `--strict`: unless any check failed; a run in a group has no regression comparison, so it exits as with `--strict`), 2 when the run could not finish; `suwageval results <runId>` prints the same results as text on stdout (failing checks with their reasons, turn times; `--failed-only` prints only what did not pass, as the web's "Hide passed checks" does; `--json`
+  checks first, then the totals, one line per metric of the agent (count, median, P90) and the link to the run's page; it exits 0 unless a check regressed or is new and failing
+  (1; `--strict`: unless any check failed; a run in a group has no regression comparison, so it exits as with `--strict`), 2 when the run could not finish; `suwageval results <runId>` prints the same results as text on stdout (failing checks with their reasons, turn times and one line per metric of the agent with its count, median and P90; `--failed-only` prints only what did not pass, as the web's "Hide passed checks" does; `--json`
   for the records, `--open` to open the page in the browser). A "Run again" button on the run's page starts an ordinary new run with that run's agent, tags, endpoint, group and origin (on the CLI: `suwageval run` with the same `--tag`, `--group`, `--endpoint`), against the version the agent
   serves now. A "Re-check" button beside it (and `suwageval recheck <runId>`) judges the run's *stored answers* again with the
   *current* checks, without calling the agent: use it after fixing a check (a `$pattern`, a judge's criteria) to see the

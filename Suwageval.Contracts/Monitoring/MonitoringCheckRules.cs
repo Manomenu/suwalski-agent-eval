@@ -14,6 +14,15 @@ public static class MonitoringCheckRules
             var check = checks[i];
             var path = $"checks[{i}]";
             problems.AddRange(CheckRules.Problems(check, path));
+            if (check is MetricCheck)
+            {
+                problems.Add(
+                    new CheckProblem(
+                        $"{path}.type",
+                        "A metric check judges a scenario's samples: a monitoring check is another type; use an event or text check."
+                    )
+                );
+            }
             if (!keys.Add(check.Key))
             {
                 problems.Add(new CheckProblem($"{path}.key", $"The key '{check.Key}' is there twice."));

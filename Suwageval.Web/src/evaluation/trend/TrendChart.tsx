@@ -13,7 +13,6 @@ import {
     hasRechecks,
     measuredSeries,
     seriesColor,
-    shownSeries,
     runChanges,
     type TrendRow,
 } from "./trend";
@@ -29,8 +28,7 @@ export function TrendChart({
     points,
     rows,
     names,
-    picked,
-    recent,
+    shown,
     format,
     domain,
     wholeNumbers = false,
@@ -38,14 +36,11 @@ export function TrendChart({
     points: RunPassRates[];
     rows: TrendRow[];
     names: string[];
-    picked: readonly string[];
-    recent: readonly string[];
+    shown: string[];
     format: (value: number) => string;
     domain: [number, number | "auto"];
     wholeNumbers?: boolean;
 }) {
-    const shown = shownSeries(names, picked, recent);
-
     const labelOf = new Map(rows.map((row) => [row[RUN_KEY], row[LABEL_KEY]]));
     const marks = changeMarks(runChanges(points, rows));
     const markOf = new Map(marks.map((mark) => [mark.x, mark.label]));

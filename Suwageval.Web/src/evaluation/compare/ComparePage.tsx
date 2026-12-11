@@ -21,6 +21,8 @@ import {
     changeOfTrend,
     checksChange,
     deltaText,
+    metricCell,
+    metricNames,
     samplesChange,
     searchWithBaseline,
     TIME_DELTA_HELP,
@@ -285,6 +287,14 @@ function View({
                                     </td>
                                 ))}
                             </tr>
+                            {metricNames(variants.runs).map((name) => (
+                                <tr key={name}>
+                                    <td className="font-medium">{name}</td>
+                                    {variants.runs.map((variant) => (
+                                        <td key={variant.run.id}>{metricCell(variant, name)}</td>
+                                    ))}
+                                </tr>
+                            ))}
                             {variants.runs.some((variant) => variant.judgeModel != null) && (
                                 <tr>
                                     <td className="font-medium">Judge</td>

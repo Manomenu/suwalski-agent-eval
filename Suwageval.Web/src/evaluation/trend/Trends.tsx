@@ -5,7 +5,8 @@ import { tagOptions } from "../../tagFilter/tagOptions";
 import { useTagFilter } from "../../tagFilter/useTagFilter";
 import { type RunPassRates } from "./api";
 import { PassRateTrend } from "./PassRateTrend";
-import { DEFAULT_TAG_LINES, recentTags, seriesTags } from "./trend";
+import { MetricTrend } from "./MetricTrend";
+import { DEFAULT_TAG_LINES, metricNames, recentTags, seriesTags } from "./trend";
 import { TurnTimeTrend } from "./TurnTimeTrend";
 
 const SERIES_PARAM = "series";
@@ -34,6 +35,9 @@ export function Trends({ points }: { points: RunPassRates[] }) {
             )}
             <PassRateTrend points={points} picked={picked} recent={recent} />
             <TurnTimeTrend points={points} picked={picked} recent={recent} />
+            {metricNames(points).map((name) => (
+                <MetricTrend key={name} points={points} name={name} />
+            ))}
         </div>
     );
 }

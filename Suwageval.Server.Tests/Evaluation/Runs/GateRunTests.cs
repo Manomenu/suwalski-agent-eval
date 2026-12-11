@@ -65,7 +65,8 @@ public sealed class GateRunTests(TestDatabase database)
         return RunReport.Results(
             done,
             await store.ListScenarioResultsAsync(run.Id, Cancellation),
-            await store.ListCheckResultsAsync(run.Id, Cancellation)
+            await store.ListCheckResultsAsync(run.Id, Cancellation),
+            []
         );
     }
 

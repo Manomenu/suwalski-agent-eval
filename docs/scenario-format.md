@@ -68,6 +68,7 @@ what really ran. A `version:` key is an error.
 | `samples` | optional | how many times each scenario's conversation is sent to the agent by default: 1 to 20, default `3` (see "Samples" under Scenarios; a scenario or a check can set its own) |
 | `acGuardrailRetryLimit` | optional | how many attempts `suwageval gate` gives a scenario that sets no `acGuardrail.retryLimit`: 1 to 20, default `5` (see "The gate" under Scenarios) |
 | `regression` | optional | how regressions are found (next block, section "Regressions") |
+| `metrics` | optional | numbers the agent already reports in its events, shown per run, scenario and sample (section "Metrics") |
 | `features` | optional | which areas the agent uses: `evaluation` (scenarios, runs, comparisons; default `true`) and `monitoring` (conversations from a deployed agent; off unless present). Below |
 | `sweep` | optional | how `suwageval sweep` switches the agent to each variant (below). For the CLI only: not pushed, not stored |
 | `suwagevalUrl` | optional | where Suwageval is: the address of its web app (the API is under `/api`), an absolute http(s) address. For the CLI only — `push` does not send it and the server does not store it. Used when neither `--server` nor `SUWAGEVAL_URL` is set; without it the default is `http://localhost:3230` |
@@ -496,6 +497,7 @@ scenario's, see "Samples"). The scenario is the file the check sits in.
 | `cited` | `sources` (a list of ids, at least one, none empty) | every listed source appears in the `sources` of some assistant message |
 | `text` | `contains`, `notContains`, `pattern` (at least one) | the answer contains the text (each of a list), does not contain the text (none of a list), matches the regular expression |
 | `message-count` | `role` (optional, `user` or `assistant`), `min`, `max`, `exactly` (at least one) | the number of messages in scope is within the bounds (below) |
+| `metric` | `metric`, `stat` (`median`, `p90` or `max`), `min` and/or `max` (at least one) | the statistic of the sample's values of the metric in scope is within the bounds, in the metric's unit (milliseconds for `ms`); no value in scope passes with a message that nothing was measured (below) |
 | `judge` | `criteria` (required, plain words) | a model judges that what the agent produced satisfies the criteria (below) |
 
 **Counting events, and the last one.** On an `event` check, `min` (from 0, only beside `max`), `max` (from 1) and `exactly`
@@ -525,6 +527,7 @@ An unknown `type` is an error.
 | `turn` | a number from 1, `last` or `any` (default `any`) |
 | `after` | a tool name (an agent's or of `context.tools`) or event type: only what came after it counts |
 | `before` | a tool name (an agent's or of `context.tools`) or event type: only what came before it counts |
+| `during` | `{ event, data }` (`data` optional, matched like an `event` check's): only what happened while a state held counts (below) |
 
 How a check is evaluated (the server's `Verdicts/`; no model involved, except for `judge`, below):
 
@@ -750,6 +753,63 @@ over the newest *reference runs*.
 - **An intended change of behaviour is a change of the check.** Update the check (it becomes a new revision, whose history starts
   empty, so it is *new* until `N` runs show it steady); never edit a check to hide a regression. A new revision of a scenario
   resets the history of its checks the same way.
+
+## Metrics
+
+A metric is a number the agent already reports in its events: the time a reply took, how many tools one answer used. It is
+defined in `agent.yaml`, stored on the agent (never on a version, so a change creates no new version) and read out of the stored
+samples when shown: a change by `push` applies to finished runs too, and no figure is stored.
+
+```yaml
+metrics:
+  - name: answer-time
+    description: How long the agent took to send a reply, from the user's message to the reply.
+    event: reply.sent
+    value: latencyMs
+    unit: ms
+```
+
+| Field | | |
+| --- | --- | --- |
+| `name` | required | lowercase kebab-case, unique within the agent; `turn-time` is Suwageval's own |
+| `description` | required | what the number is and how to read it, in plain words: the web shows it to explain the figure |
+| `event` | required | an event type the agent declares in its contract (`context.events`) |
+| `data` | optional | a subset the event's data must contain, matched like an `event` check's `data` (`$pattern` allowed, `$judge` not); without it every event of the type counts |
+| `value` | required | the property of the event's data that holds the number; its `dataSchema` must declare it a `number` or an `integer` |
+| `unit` | required | `ms` (shown as seconds) or `count` |
+
+`validate` and `push` refuse a metric that breaks one of these, naming the file and the path (`metrics[0].value`). An event that
+matches but has no number at `value` measures nothing and is skipped.
+
+A run shows each metric with its count, median and 90th percentile (nearest rank, as turn time is) over all values of all its
+samples, and the spread of the values; a metric with no value has a count of 0 and no median. Turn time is shown the same way,
+as a metric of Suwageval's own. A sample shows each value at the item it was measured on. The agent's trend and the comparison of
+runs show each metric's median and 90th percentile per run, and `suwageval results`, `run --wait`, `trend` and `compare` print them.
+
+### The `metric` check
+
+A `metric` check holds a metric to a bound: the sample's values of the metric within the check's `where` are reduced to `stat`,
+which must be at least `min` and at most `max`. Pass rate and `passThreshold` work as for any check. A sample with no value in
+scope passes, with a message that nothing was measured, so a check cannot fail for a number the agent never reported; a check that
+should fail then is an `event` check. A failed check shows each sample's values, its statistic and the bound.
+
+```yaml
+- { key: answers-fast, type: metric, metric: answer-time, stat: p90, max: 4000 }
+```
+
+### `where.during`: only while a state held
+
+An agent that reports its state as events (`step.entered`) has things that must hold in one state only. `where.during: { event, data }`
+makes the state: it holds from each event of that type whose `data` contains the given `data` up to the next event of that type
+(whatever its data) or the end, across turns. The check is judged in each such span on its own and passes in a sample only when it
+passes in every span (each visit to the state counts). When the state never held, the check fails with a message saying so, so a
+misspelt or vanished state never passes unseen. `during` works with every check that is not judged by a model: a `judge` check,
+or a `tool-called` or `event` check with a `$judge` matcher, cannot be limited to a span, and `validate` says so.
+
+```yaml
+- { key: warning-answered-fast, type: metric, metric: answer-time, stat: max, max: 4000,
+    where: { during: { event: step.entered, data: { step: warn-surge } } } }
+```
 
 ## Results: how long a turn took
 

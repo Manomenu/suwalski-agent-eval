@@ -85,7 +85,8 @@ public sealed class RunExecutorTests(TestDatabase database)
         return RunReport.Results(
             run,
             await store.ListScenarioResultsAsync(runId, Cancellation),
-            await store.ListCheckResultsAsync(runId, Cancellation)
+            await store.ListCheckResultsAsync(runId, Cancellation),
+            []
         );
     }
 

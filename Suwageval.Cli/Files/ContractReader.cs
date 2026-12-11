@@ -32,7 +32,7 @@ internal static partial class ContractReader
                 source.Problem(
                     path,
                     typeof(T) == typeof(CheckInput)
-                        ? "A check needs a 'type' (tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, judge)."
+                        ? "A check needs a 'type' (tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, metric, judge)."
                         : "A conversation item needs a 'kind'."
                 )
             );
@@ -79,7 +79,7 @@ internal static partial class ContractReader
             return target == typeof(CheckInput)
                 ? (
                     path,
-                    $"Unknown check type '{value}' (the types: tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, judge)."
+                    $"Unknown check type '{value}' (the types: tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, metric, judge)."
                 )
                 : (path, $"Unknown kind '{value}' (the kinds: UserMessage, AssistantMessage, ToolCall, ToolResult, Retrieval, Event).");
         }

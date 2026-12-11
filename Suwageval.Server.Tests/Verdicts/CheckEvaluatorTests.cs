@@ -1,4 +1,5 @@
 using Suwageval.AgentSdk.Conversations;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 using Suwageval.Server.Verdicts;
 using static Suwageval.Server.Tests.Evaluation.Checks.Items;
@@ -836,4 +837,72 @@ public sealed class CheckEvaluatorTests
     [Fact]
     public void An_event_not_emitted_check_never_uses_the_judge() =>
         Assert.False(CheckEvaluator.UsesJudge(NotEmitted("state.changed", """{"x":{"$judge":{"description":"d"}}}""")));
+
+    private static readonly MetricDefinition[] AnswerTime =
+    [
+        new()
+        {
+            Name = "answer-time",
+            Description = "How long a reply took.",
+            Event = "reply.sent",
+            Value = "latencyMs",
+            Unit = MetricUnit.Ms,
+        },
+    ];
+
+    private static Trace TwoSteps() =>
+        Turn(
+            Emit("step.entered"),
+            Emit("reply.sent", """{"latencyMs":1000}"""),
+            Emit("reply.sent", """{"latencyMs":2000}"""),
+            Emit("step.entered"),
+            Emit("reply.sent", """{"latencyMs":3000}"""),
+            Emit("reply.sent", """{"latencyMs":9000}""")
+        );
+
+    private static CheckVerdict RunMetric(double? min, double? max, MetricStat stat = MetricStat.Max, string during = "step.entered") =>
+        CheckEvaluator.Evaluate(
+            new MetricCheck
+            {
+                Key = "c",
+                ScenarioKey = "s",
+                Metric = "answer-time",
+                Stat = stat,
+                Min = min,
+                Max = max,
+                Where = new CheckWhere { During = new CheckDuring { Event = during } },
+            },
+            TwoSteps(),
+            AnswerTime
+        );
+
+    [Theory]
+    [Trait("criterion", "AC-agent-metrics-7")]
+    [InlineData(null, 10000.0, true, 9000.0)]
+    [InlineData(null, 1500.0, false, 2000.0)]
+    [InlineData(null, 5000.0, false, 9000.0)]
+    [InlineData(500.0, null, true, 2000.0)]
+    public void A_metric_check_over_several_spans_keeps_all_values_and_the_deciding_spans_statistic(
+        double? min,
+        double? max,
+        bool passed,
+        double statistic
+    )
+    {
+        var verdict = RunMetric(min, max);
+
+        Assert.Equal(passed, verdict.Passed);
+        Assert.Equal([1000, 2000, 3000, 9000], verdict.Metric?.Values);
+        Assert.Equal(statistic, verdict.Metric?.Statistic);
+    }
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-7")]
+    public void A_metric_whose_event_is_the_during_event_is_refused_with_the_fix()
+    {
+        var verdict = RunMetric(null, 5000, during: "reply.sent");
+
+        Assert.False(verdict.Passed);
+        Assert.Contains("Use another event in during", verdict.Message, StringComparison.Ordinal);
+    }
 }

@@ -13,6 +13,8 @@ import {
     WORSE_BACKGROUND,
     baselineOf,
     deltaText,
+    metricCell,
+    metricNames,
     searchWithBaseline,
     timeDeltaText,
     toggledBaseline,
@@ -157,5 +159,21 @@ describe("referenceColumn", () => {
         expect(referenceColumn({ runs, baseline: null })).toBe(0);
         expect(referenceColumn({ runs, baseline: { runId: "c" } })).toBe(2);
         expect(referenceColumn({ runs, baseline: { runId: "gone" } })).toBe(0);
+    });
+});
+
+describe("the metrics of the compared runs", () => {
+    const answer = { name: "answer-time", unit: "ms" as const, count: 48, median: 2000, p90: 2600 };
+    const none = { name: "bot-pause", unit: "count" as const, count: 0 };
+    const turn = { name: "turn-time", unit: "ms" as const, count: 48, median: 7500, p90: 17000 };
+
+    it("lists the agent's metrics of every run once and leaves out the turn time, which has its own row", () => {
+        expect(metricNames([{ metrics: [answer, turn] }, { metrics: [none, answer, turn] }])).toEqual(["answer-time", "bot-pause"]);
+    });
+
+    it("shows a metric's median, P90 and count in a run's column, only the count when nothing was measured, and a dash for a run without it", () => {
+        expect(metricCell({ metrics: [answer] }, "answer-time")).toBe("median 2.0 s · P90 2.6 s · n 48");
+        expect(metricCell({ metrics: [none] }, "bot-pause")).toBe("n 0");
+        expect(metricCell({ metrics: [] }, "answer-time")).toBe("—");
     });
 });

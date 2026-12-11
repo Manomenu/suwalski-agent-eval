@@ -1,5 +1,6 @@
 import { formatSeconds } from "@maniumek/suwfrontkit";
-import type { ComparedCheck, RateChange, TimeChange, Trend, VariantCell, VariantCheck } from "./api";
+import { metricText, TURN_TIME_METRIC } from "../../format/metrics";
+import type { ComparedCheck, RateChange, TimeChange, Trend, VariantCell, VariantCheck, VariantRun } from "./api";
 
 const BASELINE_PARAM = "baseline";
 
@@ -115,4 +116,16 @@ export function referenceColumn({
 }): number {
     const index = baseline == null ? -1 : runs.findIndex((column) => column.run.id === baseline.runId);
     return Math.max(index, 0);
+}
+
+export function metricNames(runs: readonly Pick<VariantRun, "metrics">[]): string[] {
+    const names = runs.flatMap((run) => (run.metrics ?? []).map((metric) => metric.name));
+    return [...new Set(names)].filter((name) => name !== TURN_TIME_METRIC);
+}
+
+export function metricCell(run: Pick<VariantRun, "metrics">, name: string): string {
+    const metric = run.metrics?.find((candidate) => candidate.name === name);
+    if (metric === undefined) return "—";
+    if (metric.median == null) return `n ${String(metric.count)}`;
+    return `median ${metricText(metric.unit, metric.median)} · P90 ${metricText(metric.unit, metric.p90)} · n ${String(metric.count)}`;
 }

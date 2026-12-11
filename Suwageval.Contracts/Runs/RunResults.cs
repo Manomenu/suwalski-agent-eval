@@ -10,6 +10,8 @@ public sealed record RunResults
 
     public double? P95Ms { get; init; }
 
+    public IReadOnlyList<RunMetric> Metrics { get; init; } = [];
+
     public GateResult? Gate { get; init; }
 
     public RegressionSummary? Regression { get; init; }

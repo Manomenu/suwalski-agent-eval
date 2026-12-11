@@ -137,6 +137,7 @@ internal static class CompareEndpoints
             baselineColumn = index;
         }
 
+        var metrics = (await agents.GetAsync(rows[0].AgentId.ToString(), cancellationToken))?.Metrics ?? [];
         var columns = new List<(RunResults, string?, IReadOnlyList<string>)>();
         var versions = new Dictionary<Guid, AgentVersionRow?>();
         foreach (var row in rows)
@@ -151,7 +152,8 @@ internal static class CompareEndpoints
                     RunReport.Results(
                         row,
                         await store.ListScenarioResultsAsync(row.Id, cancellationToken),
-                        await store.ListCheckResultsAsync(row.Id, cancellationToken)
+                        await store.ListCheckResultsAsync(row.Id, cancellationToken),
+                        metrics
                     ),
                     version?.Label,
                     version is null ? [] : ContractContent.ModelNames(ContractContent.Read(version.Content))

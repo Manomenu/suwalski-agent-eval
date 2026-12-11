@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 using Suwageval.Contracts.Runs;
 
@@ -192,6 +193,60 @@ public sealed class ResultsCommandTests
         Assert.Contains("refund / refund-called  0% passed, needs 100%", output, StringComparison.Ordinal);
         Assert.Contains("turn time: median -, p95 -", output, StringComparison.Ordinal);
         Assert.EndsWith($"https://eval.example/runs/{RunId}", output.TrimEnd(), StringComparison.Ordinal);
+    }
+
+    private static RunResults WithMetrics() =>
+        Failing(RunStatus.Done) with
+        {
+            Metrics =
+            [
+                new RunMetric
+                {
+                    Name = "answer-time",
+                    Description = "How long a reply took.",
+                    Unit = MetricUnit.Ms,
+                    Source = MetricSource.Agent,
+                    Values = [1000, 2500, 9000],
+                    Count = 3,
+                    Median = 2500,
+                    P90 = 9000,
+                },
+                new RunMetric
+                {
+                    Name = "retries",
+                    Description = "Tool retries.",
+                    Unit = MetricUnit.Count,
+                    Source = MetricSource.Agent,
+                    Values = [],
+                    Count = 0,
+                },
+                new RunMetric
+                {
+                    Name = "turn-time",
+                    Description = "Turn time.",
+                    Unit = MetricUnit.Ms,
+                    Source = MetricSource.Suwageval,
+                    Values = [1000],
+                    Count = 1,
+                    Median = 1000,
+                    P90 = 1000,
+                },
+            ],
+        };
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-5")]
+    public void Results_print_one_line_per_metric_with_its_count_median_and_p90()
+    {
+        var (_, output, _, _, _) = Results(
+            request =>
+                request.RequestUri?.AbsolutePath == $"/eval/runs/{RunId}/results" ? Json(WithMetrics()) : Json(Summary(RunStatus.Done)),
+            RunId.ToString()
+        );
+
+        Assert.Contains("answer-time: 3 values, median 2.5s, p90 9.0s", output, StringComparison.Ordinal);
+        Assert.Contains("retries: 0 values, median -, p90 -", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("turn-time", output, StringComparison.Ordinal);
     }
 
     [Fact]

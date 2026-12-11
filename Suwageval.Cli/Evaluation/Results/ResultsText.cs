@@ -47,6 +47,10 @@ internal static class ResultsText
         }
 
         text.AppendLine().AppendLine($"turn time: median {TurnTime.Format(results.MedianMs)}, p95 {TurnTime.Format(results.P95Ms)}");
+        foreach (var line in MetricText.Lines(results))
+        {
+            text.AppendLine(line);
+        }
         text.Append(page);
         return text.ToString();
     }

@@ -22,5 +22,7 @@ public sealed record AgentDetail
 
     public RegressionSettings? Regression { get; init; }
 
+    public IReadOnlyList<MetricDefinition>? Metrics { get; init; }
+
     public required AgentFeatures Features { get; init; }
 }

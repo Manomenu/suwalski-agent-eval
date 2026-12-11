@@ -9,3 +9,4 @@ source; the artifact is its published copy. Maintained by `vdoc.py register`, so
 | Prostsze modele i checki | [2026-10-25-simpler-models-and-checks.html](2026-10-25-simpler-models-and-checks.html) | <https://claude.ai/artifact/5rJQMtmHNEVMdPX6hoiMZF> | 2026-10-25 |
 | Bramkowy run AC | [2026-11-03-gate-runs.html](2026-11-03-gate-runs.html) | <https://claude.ai/artifact/KzV3ZnonYQP5qXpAcDMm14> | 2026-11-03 |
 | Event and text check options | [2026-11-10-check-options.html](2026-11-10-check-options.html) | <https://claude.ai/artifact/Sb96NkWjRPxHKXWu5NReK6> | 2026-11-10 |
+| Agent metrics and spans | [2026-12-10-agent-metrics.html](2026-12-10-agent-metrics.html) | <https://claude.ai/artifact/H3ohv2tEWCQKsCauhemUPX> | 2026-12-11 |

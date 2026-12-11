@@ -20,5 +20,7 @@ public sealed record SampleResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndedByUser { get; init; }
 
+    public IReadOnlyList<MetricValue> Metrics { get; init; } = [];
+
     public IReadOnlyList<string> Undeclared { get; init; } = [];
 }

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Suwageval.AgentSdk;
+using Suwageval.AgentSdk.Conversations;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Agents;
 using Suwageval.Server.Evaluation.Scenarios;
@@ -37,6 +40,10 @@ internal static class TrendEndpoints
         var shownIds = picked.Select(point => point.Shown.Id).ToList();
         var checksOf = (await trend.ListTrendChecksAsync(shownIds, cancellationToken)).ToLookup(row => row.RunId);
         var durationsOf = (await trend.ListTrendDurationsAsync(shownIds, cancellationToken)).ToLookup(row => row.RunId);
+        var outputsOf = (found.Metrics.Count == 0 ? [] : await trend.ListTrendOutputsAsync(shownIds, cancellationToken)).ToLookup(
+            row => row.RunId,
+            row => row.Output
+        );
         var ranOf = (await trend.ListTrendScenariosAsync(shownIds, cancellationToken)).ToLookup(row => row.RunId);
         var points = new List<RunPassRates>();
         foreach (var (run, recheck) in picked)
@@ -72,6 +79,19 @@ internal static class TrendEndpoints
                     PassRate = rates.PassRate,
                     MedianMs = rates.MedianMs,
                     P95Ms = rates.P95Ms,
+                    Metrics = RunMetrics.Points(
+                        RunMetrics.Figures(
+                            found.Metrics,
+                            outputsOf[shown.Id]
+                                .SelectMany(output =>
+                                    RunMetrics.SampleValues(
+                                        found.Metrics,
+                                        JsonSerializer.Deserialize<IReadOnlyList<ConversationItem>>(output, ContractJson.Options) ?? []
+                                    )
+                                ),
+                            [.. durationsOf[shown.Id].Select(row => row.DurationMs)]
+                        )
+                    ),
                     Tags = rates.Tags,
                 }
             );

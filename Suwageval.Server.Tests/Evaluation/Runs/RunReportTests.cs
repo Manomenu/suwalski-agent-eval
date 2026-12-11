@@ -82,7 +82,8 @@ public sealed class RunReportTests
                 Verdict(unjudged, "b", passed: true),
                 Verdict(unjudged, "c", passed: true, notJudged: true),
                 Verdict(noAnswer, "d", passed: true),
-            ]
+            ],
+            []
         );
         var byKey = results.Scenarios.ToDictionary(scenario => scenario.Key);
 
