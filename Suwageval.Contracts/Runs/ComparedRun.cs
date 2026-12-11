@@ -14,6 +14,8 @@ public sealed record ComparedRun
 
     public double? P95Ms { get; init; }
 
+    public IReadOnlyList<MetricPoint> Metrics { get; init; } = [];
+
     public TimeChange? MedianChange { get; init; }
 
     public TimeChange? P95Change { get; init; }

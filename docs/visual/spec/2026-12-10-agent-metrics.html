@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="en" data-lang="en" data-kind="spec" data-source="docs/visual/spec/2026-12-10-agent-metrics.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent metrics and spans</title>
+<!--
+  suwagent visual document. Copy this file, then replace only TITLE and the
+  content between CONTENT START and CONTENT END. Leave the <style> and <script>
+  blocks alone: they render every block described in shared/blocks/.
+-->
+<style>
+:root {
+  --bg: #f7f7f5; --paper: #ffffff; --card: #fbfbfa; --ink: #1d1d1f; --muted: #6b6b70;
+  --line: #e3e3e0; --accent: #3b5bdb; --accent-soft: #e8edff;
+  --ok: #2b8a3e; --ok-soft: #e6f4ea; --warn: #b8590b; --warn-soft: #fff1e0;
+  --bad: #c92a2a; --bad-soft: #fde8e8; --note: #5f3dc4; --note-soft: #efe9ff;
+  --term-bg: #17171c; --term-ink: #e8e8ec; --term-dim: #8d8d98;
+  --code-bg: #f4f4f2; --radius: 10px; --shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 4px 16px rgb(0 0 0 / 4%);
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --paper: #1c1c1f; --card: #222226; --ink: #ececef; --muted: #9a9aa3;
+    --line: #34343a; --accent: #8ea6ff; --accent-soft: #252c47;
+    --ok: #6fcf86; --ok-soft: #1c3324; --warn: #f0a35c; --warn-soft: #3a2a17;
+    --bad: #ff8787; --bad-soft: #3d1f1f; --note: #b69cff; --note-soft: #2c2342;
+      --code-bg: #18181b; --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --paper: #1c1c1f; --card: #222226; --ink: #ececef; --muted: #9a9aa3;
+  --line: #34343a; --accent: #8ea6ff; --accent-soft: #252c47;
+  --ok: #6fcf86; --ok-soft: #1c3324; --warn: #f0a35c; --warn-soft: #3a2a17;
+  --bad: #ff8787; --bad-soft: #3d1f1f; --note: #b69cff; --note-soft: #2c2342;
+  --code-bg: #18181b; --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--sans); }
+a { color: var(--accent); }
+code, kbd { font-family: var(--mono); font-size: .88em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 0 .3em; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 1.6em 0 .5em; }
+h1 { font-size: 1.9rem; margin: .2em 0 .3em; letter-spacing: -.01em; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.08rem; }
+h4 { font-size: 1rem; margin: 0 0 .3em; }
+p, ul, ol { margin: .5em 0 .9em; }
+table { border-collapse: collapse; width: 100%; margin: .8em 0 1.2em; font-size: .93em; background: var(--paper); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+th, td { text-align: left; padding: .55em .8em; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--card); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.table-wrap { overflow-x: auto; }
+
+.layout { max-width: 970px; margin: 0 auto; padding: 32px 24px 140px; }
+main { min-width: 0; }
+@media (max-width: 900px) { .layout { padding: 20px 16px 160px; } }
+
+/* header */
+.doc-head { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; box-shadow: var(--shadow); margin-bottom: 26px; }
+.doc-kind { display: inline-flex; gap: .4em; align-items: center; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); background: var(--accent-soft); padding: .25em .7em; border-radius: 99px; }
+.doc-meta { display: flex; flex-wrap: wrap; gap: .4em 1.2em; color: var(--muted); font-size: .87rem; }
+.doc-meta b { color: var(--ink); font-weight: 600; }
+.doc-nav { display: flex; flex-wrap: wrap; gap: .5em; margin-top: 14px; }
+.doc-nav a { font-size: .85rem; text-decoration: none; padding: .3em .8em; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
+.doc-nav a[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.status { font-size: .75rem; font-weight: 700; padding: .15em .6em; border-radius: 99px; background: var(--card); border: 1px solid var(--line); }
+.status.draft { color: var(--warn); border-color: currentColor; }
+.status.approved, .status.done { color: var(--ok); border-color: currentColor; }
+
+/* sections */
+main > section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 4px 26px 18px; margin-bottom: 22px; box-shadow: var(--shadow); position: relative; }
+main > section > h2:first-child { margin-top: 18px; padding-right: 110px; }
+@media (max-width: 600px) { main > section, .doc-head { padding-left: 16px; padding-right: 16px; } }
+
+.callout { border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--radius); padding: 10px 16px; margin: 14px 0; background: var(--card); }
+.callout > :first-child { margin-top: 0; } .callout > :last-child { margin-bottom: 0; }
+.callout::before { display: block; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin-bottom: .2em; }
+.callout.decision { border-left-color: var(--accent); } .callout.decision::before { content: var(--t-decision, "Decision"); color: var(--accent); }
+.callout.risk { border-left-color: var(--bad); background: var(--bad-soft); } .callout.risk::before { content: var(--t-risk, "Risk"); color: var(--bad); }
+.callout.warn { border-left-color: var(--warn); background: var(--warn-soft); } .callout.warn::before { content: var(--t-warn, "Watch out"); color: var(--warn); }
+.callout.note { border-left-color: var(--note); background: var(--note-soft); } .callout.note::before { content: var(--t-note, "Note"); color: var(--note); }
+.callout.ok { border-left-color: var(--ok); background: var(--ok-soft); } .callout.ok::before { content: var(--t-ok, "Verified"); color: var(--ok); }
+.callout.assumption { border-left-color: var(--muted); border-style: dashed; } .callout.assumption::before { content: var(--t-assumption, "Assumption"); color: var(--muted); }
+.callout[data-label]::before { content: attr(data-label); }
+
+
+.stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.stats > div { flex: 1 1 120px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.stats b { display: block; font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stats span { color: var(--muted); font-size: .82rem; }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 14px 0; }
+.cols > * { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; min-width: 0; }
+.cols > * > :first-child { margin-top: 0; } .cols > * > :last-child { margin-bottom: 0; }
+.cols.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.cols > .chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.cols > .chosen h4::after { content: var(--t-chosen, " ✓ chosen"); color: var(--accent); font-size: .78rem; margin-left: .4em; }
+.cols > .rejected { opacity: .78; }
+
+ol.steps { counter-reset: step; list-style: none; padding: 0; }
+ol.steps > li { counter-increment: step; position: relative; padding: 12px 16px 12px 58px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); margin-bottom: 10px; }
+ol.steps > li::before { content: counter(step); position: absolute; left: 16px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--paper); font-weight: 700; display: grid; place-items: center; font-size: .9rem; }
+ol.steps > li > :last-child { margin-bottom: 0; }
+
+
+ul.checks { list-style: none; padding: 0; }
+ul.checks li { padding: 6px 10px 6px 34px; position: relative; border-bottom: 1px dashed var(--line); }
+ul.checks li:last-child { border-bottom: 0; }
+ul.checks li::before { position: absolute; left: 8px; top: 6px; font-weight: 700; content: "☐"; color: var(--muted); }
+ul.checks li[data-status="pass"]::before { content: "✓"; color: var(--ok); }
+ul.checks li[data-status="fail"]::before { content: "✗"; color: var(--bad); }
+ul.checks li[data-status="partial"]::before { content: "◐"; color: var(--warn); }
+ul.checks li[data-status="skipped"]::before { content: "–"; color: var(--muted); }
+ul.checks .evidence { display: block; font-size: .84rem; color: var(--muted); }
+/* spec: copy a prompt asking an LLM how the tests of a criterion guard it */
+.ac-explain { font: inherit; font-size: .74rem; margin-left: .4em; padding: .05em .6em; vertical-align: .1em; background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 99px; cursor: pointer; }
+.ac-explain:hover { color: var(--accent); border-color: var(--accent); }
+.ac-explain.all { margin: 10px 0 0; font-size: .82rem; padding: .3em .9em; }
+
+/* code + diff */
+.code-card { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 14px 0; background: var(--code-bg); }
+.code-card > .code-head { list-style: none; display: flex; flex-wrap: wrap; gap: .3em .8em; align-items: center; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); font-size: .85rem; cursor: default; }
+.code-card .fname { font-family: var(--mono); font-weight: 600; word-break: break-all; }
+.code-card .summary { flex-basis: 100%; color: var(--muted); }
+.code-scroll { overflow-x: auto; }
+table.code { box-shadow: none; border-radius: 0; margin: 0; background: transparent; font: 12.5px/1.55 var(--mono); width: 100%; }
+table.code td { border: 0; padding: 0 10px; white-space: pre; }
+table.code td.ln { width: 1%; text-align: right; color: var(--muted); user-select: none; opacity: .7; padding: 0 6px; }
+table.code tr.hl td { background: var(--warn-soft); }
+table.code tr.hl td.ln { box-shadow: inset 3px 0 0 var(--warn); }
+table.code tr.note-row td { white-space: normal; font-family: var(--sans); font-size: .86rem; padding: 6px 12px 8px; background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.anno { display: flex; gap: 8px; align-items: flex-start; }
+.anno .pin { flex: none; background: var(--warn); color: var(--paper); font-weight: 700; font-size: .72rem; border-radius: 99px; padding: 0 .55em; font-family: var(--mono); }
+.anno b { font-weight: 600; }
+
+/* diagrams */
+/* drawn into the page by `vdoc.py diagrams`: an SVG per theme, shown whole at rest, fitted to the column (its height
+   comes from its size, so nothing jumps). Zoomed or activated, the figure becomes the viewport: full width, at least
+   60% of the window high, the SVG filling it with a viewBox of the same proportions (script below). The source stays
+   inside, hidden. A source not drawn yet shows as text. */
+.diagram { margin: 14px 0; }
+.diagram .dg { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; overflow: hidden; touch-action: pan-x pan-y; }
+.diagram .dg svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.diagram.open .dg { height: var(--dg-h); padding: 0; cursor: grab; }
+.diagram.open .dg svg { width: 100%; height: 100%; max-width: none; margin: 0; }
+.diagram.zoomable .dg { cursor: grab; }
+.diagram.active .dg { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); touch-action: none; }
+.diagram.dragging .dg { cursor: grabbing; }
+.diagram:focus { outline: none; }
+.diagram:focus-visible .dg { outline: 2px solid var(--accent); outline-offset: 2px; }
+.diagram.big { position: fixed; inset: 0; z-index: 50; margin: 0; padding: 12px 16px 16px; background: var(--bg); display: flex; flex-direction: column; }
+.diagram.big figcaption { flex: none; }
+/* Mermaid draws edge labels on a half-transparent box; the lines would cross them */
+.diagram .dg svg .edgeLabel rect, .diagram .dg svg .labelBkg { fill: var(--paper) !important; background-color: var(--paper) !important; opacity: 1 !important; }
+/* the strip above the drawing: the hint on the left (on hover or focus), quiet buttons on the right */
+.diagram .dg-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; min-height: 26px; }
+.diagram .dg-hint { flex: 1; visibility: hidden; color: var(--muted); font-size: .78rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diagram:hover .dg-hint, .diagram:focus-within .dg-hint { visibility: visible; }
+.diagram .dg-zoom { display: flex; gap: 2px; margin-left: auto; opacity: .6; }
+.diagram:hover .dg-zoom, .diagram:focus-within .dg-zoom, .diagram.open .dg-zoom { opacity: 1; }
+.diagram .dg-zoom button { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--muted); font: 600 14px/1 var(--sans); cursor: pointer; }
+.diagram .dg-zoom button:hover { color: var(--ink); border-color: var(--muted); }
+.diagram .dg-dark { display: none; }
+:root[data-theme="dark"] .diagram .dg-light { display: none; }
+:root[data-theme="dark"] .diagram .dg-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .diagram .dg-light { display: none; }
+  :root:not([data-theme="light"]) .diagram .dg-dark { display: block; }
+}
+script[type="text/x-mermaid"] { display: block; white-space: pre; overflow-x: auto; font: 12px/1.5 var(--mono); color: var(--muted); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 14px 0; }
+.diagram > script[type="text/x-mermaid"] { display: none; }
+.diagram figcaption, figure figcaption { color: var(--muted); font-size: .84rem; margin-top: 8px; text-align: center; }
+figure { margin: 14px 0; }
+
+
+/* wireframes */
+.wire { border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); overflow: hidden; font-size: .88rem; margin: 14px 0; }
+.wire > .wf-label { display: block; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 12px; border-bottom: 1px dashed var(--line); background: var(--card); }
+.wire.after > .wf-label { color: var(--accent); }
+.wf-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.wf-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+.wf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wf-grow { flex: 1; }
+.wf-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--paper); }
+.wf-btn { display: inline-block; border: 1.5px solid var(--ink); border-radius: 6px; padding: 2px 10px; font-size: .82rem; font-weight: 600; background: var(--paper); }
+.wf-btn.primary { background: var(--ink); color: var(--paper); }
+.wf-input { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; color: var(--muted); background: var(--card); min-width: 120px; }
+.wf-muted { color: var(--muted); font-size: .84em; }
+.wf-line { height: 8px; border-radius: 4px; background: var(--line); }
+.wf-new { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 6px; }
+.wf-gone { opacity: .45; text-decoration: line-through; }
+
+/* questions */
+.questions fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 16px 14px; margin: 0 0 14px; background: var(--card); }
+.questions legend { font-weight: 600; padding: 0 .4em; }
+.questions .why { color: var(--muted); font-size: .88rem; margin: 0 0 .6em; }
+.questions label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.questions label:hover { background: var(--paper); }
+.questions label input { margin-top: .35em; }
+.questions label[data-recommended]::after { content: var(--t-recommended, "recommended"); font-size: .7rem; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 99px; padding: 0 .5em; margin-left: auto; align-self: center; white-space: nowrap; }
+.questions label small { display: block; color: var(--muted); }
+textarea { width: 100%; font: inherit; font-size: .9rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; resize: vertical; min-height: 2.6em; }
+.questions textarea { margin-top: 6px; }
+
+
+.tag { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .02em; padding: .12em .6em; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--muted); vertical-align: middle; white-space: nowrap; }
+.tag.accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.tag.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.tag.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+.tag.note { color: var(--note); background: var(--note-soft); border-color: transparent; }
+.tag.bad { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+.term { background: var(--term-bg); color: var(--term-ink); font: 12.5px/1.65 var(--mono); border-radius: var(--radius); padding: 12px 16px; margin: 14px 0; overflow-x: auto; white-space: pre; }
+.term .dim { color: var(--term-dim); }
+.term b { color: #fff; font-weight: 600; }
+
+/* syntax colours for highlight.js, from the page tokens: claude.ai artifacts block CDN stylesheets */
+.hljs-keyword, .hljs-built_in, .hljs-selector-tag, .hljs-meta .hljs-keyword { color: var(--note); }
+.hljs-string, .hljs-regexp, .hljs-attr .hljs-string { color: var(--ok); }
+.hljs-number, .hljs-literal, .hljs-symbol { color: var(--warn); }
+.hljs-title, .hljs-title.function_, .hljs-section { color: var(--accent); }
+.hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
+.hljs-type, .hljs-title.class_, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-property { color: var(--bad); }
+
+/* picture blocks: drawn for a reader who looks rather than reads (boards, README pictures, any page) */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: 8px 0; }
+.hero h1 { font-size: 2.6rem; margin: 10px 0 2px; }
+.hero .lead { font-size: 1.2rem; margin: 0 0 14px; }
+.hero .side { width: 300px; }
+.hero .side .wire { margin: 0; }
+.hero > .stats { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 700px) { .hero { grid-template-columns: 1fr; } .hero .side { width: auto; } }
+.flow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; margin: 14px 0; }
+.flow > * { position: relative; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.flow > * + *::before { content: "→"; position: absolute; left: -22px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.2rem; }
+.flow > .alt { border-top-color: var(--note); }
+.flow h4 { margin: 0; font-size: 1.05rem; }
+.flow p { margin: 0; }
+.flow > * > .tag, .cards > * > .tag { align-self: flex-start; }
+.flow ul { margin: 0; padding-left: 1.1em; font-size: .87rem; }
+@media (max-width: 700px) { .flow { grid-auto-flow: row; } .flow > * + *::before { content: "↓"; left: 50%; top: -24px; transform: none; } }
+.cards { display: grid; grid-template-columns: repeat(var(--cols, auto-fit), minmax(min(100%, 170px), 1fr)); gap: 12px; margin: 12px 0; }
+.cards > * { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cards h4 { margin: 0; }
+.cards p { margin: 0; font-size: .87rem; }
+.ico { font-size: 1.5rem; line-height: 1; }
+.when { color: var(--muted); }
+.foot { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+/* style="--cols:N" fixes the columns, so no card is left alone in a row; phones go back to auto-fit */
+@media (max-width: 700px) { .cards, .settings { --cols: auto-fit !important; } }
+.group { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; font-weight: 700; }
+.group::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.media-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.media-pair:has(> .media:only-of-type) { grid-template-columns: minmax(0, 1fr); }
+.media-pair .media { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 10px; min-width: 0; }
+.media-pair .media.before { border-top: 3px solid var(--bad); } .media-pair .media.after { border-top: 3px solid var(--ok); }
+.media-pair video, .media-pair img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.media-toggle { display: none; grid-column: 1 / -1; gap: 4px; }
+.media-toggle button { flex: 1; font: inherit; font-size: .88rem; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: .35em .9em; color: var(--muted); cursor: pointer; }
+.media-toggle button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 700px) {
+  .media-pair { grid-template-columns: minmax(0, 1fr); }
+  .media-toggle { display: flex; }
+  .media-pair[data-show="before"] > .media.after, .media-pair[data-show="after"] > .media.before { display: none; }
+}
+.versus { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 14px 0; }
+.versus > * { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+.versus > .before { background: var(--bad-soft); } .versus > .after { background: var(--ok-soft); }
+.versus ul { list-style: none; padding: 0; margin: 0; }
+.versus li { padding: 7px 0 7px 26px; position: relative; border-top: 1px dashed var(--line); font-size: .93rem; }
+.versus li:first-child { border-top: 0; }
+.versus li::before { position: absolute; left: 4px; font-weight: 700; }
+.versus .before li::before { content: "✗"; color: var(--bad); } .versus .after li::before { content: "✓"; color: var(--ok); }
+.pick { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 15em); gap: 8px 0; align-items: center; margin: 14px 0; }
+.pick > .if { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px; font-size: .93rem; }
+.pick > .then { grid-column: 3; position: relative; display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 14px; border-radius: var(--radius); font-family: var(--mono); font-size: .86rem; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+.pick > .then::before { content: "→"; position: absolute; left: -21px; color: var(--muted); font-family: var(--sans); font-weight: 400; }
+.pick > .then small { font-family: var(--sans); font-weight: 600; font-size: .7rem; opacity: .85; }
+.pick > .then.note { background: var(--note-soft); color: var(--note); }
+.pick > .then.ok { background: var(--ok-soft); color: var(--ok); }
+.pick > .then.muted { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+.settings { display: grid; grid-template-columns: repeat(var(--cols, auto-fit), minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 14px 0; }
+.setting { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; }
+.setting h4 { margin: 0; }
+.setting p { margin: 0; grid-column: 1; font-size: .85rem; color: var(--muted); }
+.setting > .toggle, .setting > .seg, .setting > .tag { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.setting.fixed { border-style: dashed; }
+.toggle { width: 42px; height: 24px; border-radius: 99px; background: var(--accent); position: relative; display: inline-block; }
+.toggle::after { content: ""; position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.toggle.off { background: var(--line); } .toggle.off::after { right: auto; left: 3px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: .8rem; font-weight: 600; }
+.seg > * { padding: .25em .7em; color: var(--muted); background: var(--paper); }
+.seg > .on { background: var(--accent); color: #fff; }
+.btn { display: inline-block; font-size: .8rem; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; padding: .2em .7em; background: var(--paper); color: var(--ink); white-space: nowrap; }
+.btn.ok { color: var(--ok); border-color: currentColor; } .btn.warn { color: var(--warn); border-color: currentColor; }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; font-size: .9rem; background: var(--note-soft); border-radius: var(--radius); padding: 10px 14px; }
+.strip > .lbl { font-weight: 700; color: var(--note); text-transform: uppercase; font-size: .72rem; letter-spacing: .07em; margin-right: 4px; }
+
+/* state marks under the title of every page (shared/blocks/marks.md) */
+.doc-head .marks { margin-top: .9em; }
+.marks { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin: 0; padding: 0; list-style: none; font-size: .92rem; color: var(--muted); }
+.marks > .mark::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: currentColor; margin-right: .5em; opacity: .55; }
+.marks > .holds { color: var(--ok); } .marks > .waits { color: var(--warn); } .marks > .broken { color: var(--bad); }
+.marks > :is(.holds, .waits, .broken)::before { opacity: 1; }
+/* a board: a page of picture panels (vdoc.py new board), one <section id> per picture */
+[data-kind="board"] .layout { max-width: 1008px; }
+[data-kind="board"] main > section > h2:first-child { padding-right: 0; }
+[data-kind="board"] main > section { padding-bottom: 22px; }
+/* every page kind is calm: one narrow column read top to bottom, state marks in the header; no cards, no side navigation;
+   neutral greys, colour only on the state marks (.mark.holds / .waits / .broken), links and the before/after captions of media */
+:is([data-kind="proof"], [data-kind="recap"], [data-kind="spec"], [data-kind="plan"], [data-kind="prototype"], [data-kind="roadmap"]) {
+  & .layout { max-width: 808px; }
+  & .doc-head { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin-bottom: 28px; }
+  & .doc-kind { background: none; color: var(--muted); padding: 0; border-radius: 0; font-weight: 600; letter-spacing: .08em; }
+  & .doc-head h1 { font-size: 1.7rem; margin: .3em 0 0; }
+  & .doc-meta { margin-top: .5em; }
+  & .doc-nav a, & .doc-nav a[aria-current] { border: 0; background: none; color: var(--muted); padding: 0 .4em 0 0; }
+  & main > section { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0 0 34px; }
+  & main > section > h2:first-child { margin: 0 0 .5em; padding-right: 0; font-size: 1.1rem; }
+  & table { background: none; border-radius: 0; box-shadow: none; font-variant-numeric: tabular-nums; }
+  & th { background: none; color: var(--muted); font-weight: 600; }
+  & .media-pair { margin: .5em 0 1em; }
+  & .media-pair .media { border: 0; background: none; padding: 0; }
+  & .media-pair .media.before, & .media-pair .media.after { border-top: 0; }
+  & .media-pair img, & .media-pair video, & main img, & main video { max-width: 100%; height: auto; display: block; }
+  & .media-pair img, & .media-pair video { border: 1px solid var(--line); }
+  & figcaption { font-size: .85rem; color: var(--muted); margin-top: .4em; text-align: left; }
+  & .media.before figcaption { color: var(--bad); } & .media.after figcaption { color: var(--ok); }
+  & .muted { color: var(--muted); font-size: .9rem; }
+  & .feedback-bar { box-shadow: none; background: var(--bg); }
+  & .feedback-bar .inner { max-width: 808px; }
+  & .feedback-bar button.primary { background: var(--card); color: var(--ink); border-color: var(--line); font-weight: 400; }
+}
+/* the comment button of a spec or a plan sits quietly at the right of its heading */
+:is([data-kind="spec"], [data-kind="plan"], [data-kind="roadmap"]) main > section > h2:first-child { padding-right: 120px; }
+:is([data-kind="spec"], [data-kind="plan"], [data-kind="roadmap"]) .sec-comment-btn { top: -2px; right: 0; background: none; border-color: transparent; }
+:is([data-kind="spec"], [data-kind="plan"], [data-kind="roadmap"]) .sec-comment-btn:hover { border-color: var(--line); color: var(--ink); }
+[data-kind="proof"] main > section[data-role="result"] { border-top: 1px solid var(--line); padding-top: 26px; }
+/* a prototype's variant (shared/blocks/variant.md): its idea above, read first, then the real screen at the column's width */
+.variant { margin: 0 0 32px; }
+[data-kind] .variant figcaption { color: var(--ink); font-size: 1rem; margin: 0 0 .6em; }
+.variant figcaption .note { display: block; color: var(--muted); font-size: .9rem; margin-top: .15em; }
+.variant img, .variant video { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+/* roadmap (shared/blocks/road.md): the goals in a fixed order, reached ones green, the current one ringed */
+.road { list-style: none; padding: 0; margin: 0; }
+.road > li { position: relative; padding: 0 0 26px 44px; }
+.road > li::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: 0; border-left: 3px solid var(--line); }
+.road > li.done::before { border-left-color: var(--ok); }
+.road > li.next::before { border-left-style: dashed; }
+.road > li:last-child::before { display: none; }
+.road .dot { position: absolute; left: 2px; top: 2px; width: 25px; height: 25px; border-radius: 50%; background: var(--paper); border: 3px solid var(--muted); }
+.road .done .dot { background: var(--ok); border-color: var(--ok); }
+.road .now .dot { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
+.road .later .dot { border-style: dashed; }
+.road .state { font-size: .82rem; font-weight: 600; color: var(--muted); }
+.road .done .state { color: var(--ok); } .road .now .state { color: var(--accent); }
+.road h3 { font-size: 1.2rem; margin: .15em 0 .4em; text-wrap: balance; }
+.road p { margin: .3em 0; }
+.road .lbl { color: var(--muted); }
+.road .refs { font-size: .88rem; margin-top: .5em; }
+.road .refs a { margin-right: 1em; white-space: nowrap; }
+.road ul.ideas { list-style: none; padding: 0; margin: .4em 0 0; }
+.road ul.ideas li { padding: 7px 0; border-top: 1px solid var(--line); }
+.road ul.ideas li:first-child { border-top: 0; }
+.road ul.ideas small { display: block; color: var(--muted); }
+/* recap blocks (shared/blocks/): lead lists, numbered actions, a who-does-what sequence, link rows;
+   their text is page-text size, and on a phone they stack instead of shrinking */
+.leads { list-style: none; margin: 0; padding: 0; }
+.leads > li { padding: .7em 0; border-bottom: 1px solid var(--line); }
+.leads > li:last-child { border-bottom: 0; }
+.leads > li:first-child { padding-top: .2em; }
+.leads .note { display: block; color: var(--muted); margin-top: .15em; }
+.leads .where { white-space: nowrap; }
+ol.leads { counter-reset: lead; }
+ol.leads > li { counter-increment: lead; position: relative; padding-left: 2.3em; }
+ol.leads > li::before { content: counter(lead); position: absolute; left: 0; top: .7em; width: 1.6em; height: 1.6em; line-height: 1.6em; text-align: center; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: .9rem; font-variant-numeric: tabular-nums; }
+ol.leads > li:first-child::before { top: .2em; }
+.leads .media-pair { margin: .8em 0 .2em; }
+ol.seq { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; }
+ol.seq > li { display: grid; padding-left: 12px; border-left: 2px solid var(--line); }
+ol.seq .who { color: var(--muted); font-weight: 600; }
+ol.seq > li.bad { border-left-color: var(--bad); } ol.seq > li.ok { border-left-color: var(--ok); }
+.media > ol.seq { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.media > .wire { margin: 0; }
+/* one grid for all rows, so the nodes and arrows of every row line up */
+.links { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px 12px; margin: .8em 0; }
+.links .row { display: contents; }
+.links .node { border: 1px solid var(--line); border-radius: 8px; padding: .55em .8em; min-width: 0; }
+.links .node b { display: block; }
+.links .node span { color: var(--muted); }
+.links .edge { color: var(--muted); white-space: nowrap; }
+.links .edge::after { content: " →"; }
+@media (max-width: 600px) { .links { grid-template-columns: minmax(0, 1fr); gap: 4px; } .links .node:last-child { margin-bottom: 12px; } .links .edge::after { content: " ↓"; } }
+/* #only=<id>: the element alone, for vdoc.py shot / render */
+.vdoc-frame { padding: 24px; }
+.vdoc-frame > * { margin: 0 !important; }
+
+/* feedback */
+.sec-comment-btn { position: absolute; top: 16px; right: 18px; font: inherit; font-size: .78rem; background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: .2em .8em; cursor: pointer; }
+.sec-comment-btn.has { color: var(--note); border-color: var(--note); background: var(--note-soft); }
+.sec-comment { margin: 12px 0 0; padding: 10px 12px; border: 1px dashed var(--note); border-radius: var(--radius); background: var(--note-soft); }
+.sec-comment[hidden] { display: none; }
+.feedback-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -4px 20px rgb(0 0 0 / 8%); z-index: 10; }
+/* one fixed grid row, so nothing jumps when the count or the clear state changes */
+.feedback-bar .inner { max-width: 1240px; margin: 0 auto; padding: 10px 24px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "verdict text copy clear theme"; gap: 10px; align-items: center; }
+.feedback-bar .verdict { grid-area: verdict; display: flex; gap: 4px; }
+.feedback-bar textarea { grid-area: text; height: 2.5em; min-height: 2.5em; max-height: 8em; resize: none; }
+.feedback-bar .copy { grid-area: copy; } .feedback-bar .clear { grid-area: clear; } .feedback-bar .theme { grid-area: theme; }
+.feedback-bar button, .feedback-bar label { font: inherit; font-size: .88rem; }
+.feedback-bar button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: .45em 1em; cursor: pointer; white-space: nowrap; }
+.feedback-bar button.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); font-weight: 600; display: inline-flex; align-items: center; gap: .5em; }
+.feedback-bar .verdict button[aria-pressed="true"].ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.feedback-bar .verdict button[aria-pressed="true"].change { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.feedback-bar .n { min-width: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--paper); color: var(--accent); font-size: .78rem; font-weight: 700; text-align: center; }
+.feedback-bar .n:empty { visibility: hidden; }
+.feedback-bar .icon { width: 2.6em; padding-left: 0; padding-right: 0; text-align: center; }
+.feedback-bar .clear[data-armed] { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: .5em 1.1em; border-radius: 99px; font-size: .9rem; z-index: 20; }
+.copy-fallback { position: fixed; inset: 10% 10%; z-index: 30; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.copy-fallback textarea { flex: 1; font-family: var(--mono); }
+@media (max-width: 760px) { .feedback-bar .inner { padding: 8px 16px; grid-template-columns: auto 1fr auto auto; grid-template-areas: "verdict copy clear theme" "text text text text"; } .feedback-bar .copy { justify-self: end; } }
+@media print { .feedback-bar, .sec-comment-btn, .ac-explain { display: none !important; } main > section { break-inside: avoid-page; box-shadow: none; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<main>
+<!-- CONTENT START -->
+<header class="doc-head">
+  <span class="doc-kind">Spec</span>
+  <h1>Comparing runs shows whether a change made an agent better, and Suwageval knows nothing of voice</h1>
+  <div class="doc-meta"><span><b>Status:</b> <span class="status approved">approved</span></span><span>2026-12-10</span></div>
+  <ul class="marks">
+    <li class="mark">10 criteria</li>
+    <li class="mark">no new field in the agent contract</li>
+    <li class="mark">approved 2026-12-11</li>
+  </ul>
+</header>
+
+<section data-role="goal">
+  <h2>Goal and what is fixed</h2>
+  <p><b>Goal:</b> after a change of an agent you see whether its own quality numbers got better or worse, run against run and across its trend; one run shows them per scenario and per sample, next to its pass rates. Example: after a new instruction the voice agent's comparison says the bot's answer time fell from a median 3.7 s to 2.4 s, better, while corrections rose from 1 to 3, worse, and the run shows scenario <code>evacuation-zone-b-no-car</code> missed its node's fixed warning in 2 of 3 samples.</p>
+  <p><b>Fixed by contract v1:</b> a check or a number rests only on what the agent reports, and the scenario file shows everything the agent was given.</p>
+  <h3>Hard decisions</h3>
+  <p>Your decisions; the rest of the page rests on them.</p>
+  <p><b>What Suwageval knows and checks</b></p>
+  <ul class="leads">
+    <li><b>Suwageval knows nothing of voice; voice is an agent of its own.</b> The voice channel is a separate agent, as a tenant is, served only through what every agent can declare and report, and its name alone says it is voice.<span class="note">Your decisions, 2026-12-10, and 2026-12-11 on no channel label</span></li>
+    <li><b>A metric's definition lives in agent.yaml, pushed like checks.</b> A change applies again to every run, finished ones included, and makes no new agent version.<span class="note">Your decision, 2026-12-11</span></li>
+    <li><b>Every entry into a node is judged on its own.</b> A check with <code>during</code> must pass in each visit: a procedure that must not repeat a node's fixed text does not enter that node again, and a text built from parameters may differ from one visit to the next.<span class="note">Your decision, 2026-12-11</span></li>
+  </ul>
+  <p><b>How voice runs are measured</b></p>
+  <ul class="leads">
+    <li><b>Caller lines reach the speech model spoken aloud, in real time.</b> The answer time then includes the model's 1.5 to 2 s wait for silence, as close to a real call as possible.<span class="note">Your decision, 2026-12-11</span></li>
+    <li><b>Answer time and bot pause are separate metrics, with approximate targets.</b> The answer time, from the caller's end of speech to the bot's first word, matters most and is aimed at about 2 s; the pause between the bot's own utterances within one reply is aimed at about 5 s, and both bounds live in the agent's files, never in Suwageval.<span class="note">Your decisions, 2026-12-09 (voice goals plan) and 2026-12-11</span></li>
+    <li><b>A metric check with nothing to measure passes as "nothing measured".</b> Every turn has an answer time, but a reply said in one utterance has no bot pause, and the figures then show a count of 0, so a broken agent that reports nothing is still visible.<span class="note">Your decision, 2026-12-11</span></li>
+  </ul>
+  <p><b>What the run page shows</b></p>
+  <ul class="leads">
+    <li><b>The web shows how a metric's values spread, not only two numbers.</b> Turn time and metrics without a bound too; one line of figures is for the CLI and the plugin.<span class="note">Your decision, 2026-12-11</span></li>
+    <li><b>Little at once.</b> What failed is shown first; what passed waits until you ask for it, and scenarios are not compared on the run page.<span class="note">Your decisions, 2026-12-11</span></li>
+    <li><b>Every metric and panel explains itself on request.</b> A metric's text is the description its author wrote in agent.yaml.<span class="note">Your decision, 2026-12-11</span></li>
+  </ul>
+  <ul class="leads">
+    <li><b>A cut is tested from a prepared start.</b> The scenario's history ends with the bot's reply cut and what the caller heard of it; the simulation goes on live, and checks within the node show whether the bot answered the caller first and then told what they missed.<span class="note">Your decision, 2026-12-11</span></li>
+  </ul>
+  <p class="muted">Removed: a channel type in Suwageval, because an agent of its own already keeps a channel's scenarios, versions, runs and trend apart, as it does for each tenant; audio in Suwageval, because the agent already talks to its own speech model.</p>
+</section>
+
+<section data-role="scenarios">
+  <h2>What it looks like</h2>
+  <h3>A voice run, end to end</h3>
+  <div class="flow">
+    <div><span class="tag accent">Suwageval</span><h4>Plays the caller</h4><p class="when">in text, turn by turn</p></div>
+    <div class="alt"><span class="tag note">voice agent</span><h4>Speaks it as a caller</h4><p class="when">through its own speech pipeline, in real time</p></div>
+    <div class="alt"><span class="tag note">voice agent</span><h4>Reports what happened</h4><p class="when">what the bot said, events with numbers and the active node</p></div>
+    <div><span class="tag accent">Suwageval</span><h4>Checks and measures</h4><ul><li>checks, also within a span</li><li>metrics from the events</li></ul></div>
+    <div><span class="tag">you</span><h4>Read the numbers</h4><p class="when">run, scenario, sample, trend, comparison</p></div>
+  </div>
+  <p class="muted">Shows AC-agent-metrics-2, AC-agent-metrics-6 and AC-agent-metrics-7 at work.</p>
+
+  <h3>What the files say</h3>
+  <p>A metric names an event the agent already emits, which of them count, and the number in their data. A check can hold it to a bound, and any check can look only at a span.</p>
+  <script type="text/x-code" data-file="suwageval/agent.yaml" data-lang="yaml" data-start="1"
+    data-notes='[{"lines":"3-8","label":"Metric","note":"one value per silence.measured event whose data has before: caller, after: bot"}]'>
+name: shelter-line-voice
+endpointUrl: http://127.0.0.1:6320/voice
+metrics:
+  - name: answer-time
+    description: From the end of the caller's speech to the bot's first sound
+    event: silence.measured
+    data: { before: caller, after: bot }
+    value: milliseconds
+    unit: ms
+  - name: bot-pause
+    description: Silence between two of the bot's own utterances within one reply
+    event: silence.measured
+    data: { before: bot, after: bot }
+    value: milliseconds
+    unit: ms
+</script>
+  <script type="text/x-code" data-file="suwageval/scenarios/evacuation-zone-b-no-car.yaml" data-lang="yaml" data-start="12"
+    data-notes='[{"lines":"13-17","label":"Bound","note":"each sample: the P90 of its answer times at most 4 s"},{"lines":"18-22","label":"Span","note":"said while the node warn-surge was active, not in the next reply"}]'>
+checks:
+  - key: answers-within-4s
+    type: metric
+    metric: answer-time
+    stat: p90
+    max: 4000
+  - key: says-the-surge-warning-in-its-node
+    type: text
+    contains: "Storm surge can reach 12 feet"
+    where:
+      during: { event: step.entered, data: { step: warn-surge } }
+</script>
+
+  <h3>Which items a span keeps</h3>
+  <p>The items of one sample, for <code>during: { event: step.entered, data: { step: warn-surge } }</code> (AC-agent-metrics-7).</p>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>Item the agent reported</th><th>In the span?</th></tr>
+    <tr><td>1</td><td>user: "We have no car."</td><td>no</td></tr>
+    <tr><td>2</td><td>event <code>step.entered</code> { step: ask-car }</td><td>no</td></tr>
+    <tr><td>3</td><td>assistant: "Okay, a shuttle can take you."</td><td>no</td></tr>
+    <tr><td>4</td><td>event <code>step.entered</code> { step: warn-surge }</td><td>opens it, not kept</td></tr>
+    <tr><td>5</td><td>assistant: "Storm surge can reach twelve feet here."</td><td><b>kept</b></td></tr>
+    <tr><td>6</td><td>event <code>silence.measured</code> { before: bot, after: bot, milliseconds: 1200 }</td><td><b>kept</b></td></tr>
+    <tr><td>7</td><td>assistant: "Please leave before noon."</td><td><b>kept</b></td></tr>
+    <tr><td>8</td><td>event <code>step.entered</code> { step: book-shuttle }</td><td>closes it</td></tr>
+    <tr><td>9</td><td>assistant: "I'm booking your seat."</td><td>no</td></tr>
+  </table></div>
+  <p class="muted">The check above fails this sample: the bot said "twelve", not "12". Word for word means the text as the agent reports it.</p>
+
+  <h3>Where the numbers show</h3>
+  <p>The run page of the voice agent, with made-up numbers. The orange pins mark what the criteria promise.</p>
+  <figure class="media after">
+    <img src="img/2026-12-10-agent-metrics-run.png" alt="Run metrics: each metric with its values as dots, median and P90 marked, turn time included, count metrics as bars; below, a failed metric check with one row per sample against its bound and the run's median and P90; checks within bounds folded">
+    <figcaption>Every metric of the run with its spread, and the failed metric check open without a click (AC-agent-metrics-2, AC-agent-metrics-10). The ⓘ beside answer-time is open (AC-agent-metrics-9).</figcaption>
+  </figure>
+  <figure class="media after">
+    <img src="img/2026-12-10-agent-metrics-info.png" alt="The out-of-bounds panel with its explanation open: what a metric check judges and how its rows read">
+    <figcaption>The explanation of the failed metric checks (AC-agent-metrics-9).</figcaption>
+  </figure>
+  <figure class="media after">
+    <img src="img/2026-12-10-agent-metrics-conversation.png" alt="An open conversation: an answer time beside each agent reply, the one over the bound in red, and the sample's count metrics at the end of the call">
+    <figcaption>Each value at the reply it was measured on, and the sample's counts at the end of the call (AC-agent-metrics-8).</figcaption>
+  </figure>
+
+  <p class="muted">Suwageval asks nothing new of an agent: what the voice agent reports, and how, is in that agent's own spec.</p>
+</section>
+
+<section data-role="acceptance">
+  <h2>What we promise</h2>
+  <h3>When you define a metric</h3>
+  <ul class="checks">
+    <li><code>AC-agent-metrics-1</code> <b>A metric reads a number the agent already reports.</b> <code>validate</code> and a push accept a metric of <code>agent.yaml</code> with a description and whether a lower or a higher value is better, naming a declared event type, an optional data subset and a property the event's <code>dataSchema</code> declares as a number, and refuse any other with its file and path.</li>
+  </ul>
+  <h3>When a run is done</h3>
+  <ul class="checks">
+    <li><code>AC-agent-metrics-2</code> <b>The run shows each metric's count, median, P90 and the spread of its values.</b> A value is one matching event, ranked by nearest rank as turn time is, turn time is shown the same way, and a metric with no value shows a count of 0 and no median.</li>
+    <li><code>AC-agent-metrics-8</code> <b>Each value shows at the reply it belongs to.</b> An open conversation shows every metric value beside the reply it was measured on, and the count metrics of the sample at its end.</li>
+    <li><code>AC-agent-metrics-9</code> <b>Every metric and the failed metric checks explain themselves on request.</b> A metric gives its description from agent.yaml and how to read its figures; the failed metric checks say what such a check judges and how to read them.</li>
+    <li><code>AC-agent-metrics-3</code> <b>A metric changed by a push applies to finished runs.</b> The numbers are read from the samples' stored events when shown, so every run shows the metrics of the last push.</li>
+    <li><code>AC-agent-metrics-4</code> <b>The comparison of runs says for each metric whether it got better or worse, and the trend shows where it is heading.</b> Against the baseline run each metric's median and P90 show their change, marked better or worse by the metric's direction or unchanged; the agent's trend draws each metric's median and P90 per run, both visible, beside the bounds of its metric checks.</li>
+    <li><code>AC-agent-metrics-5</code> <b>The CLI prints the same numbers as the web.</b> <code>suwageval results</code> and <code>run --wait</code> print one line per metric with its count, median and P90.</li>
+  </ul>
+  <h3>When a number must stay within a bound</h3>
+  <ul class="checks">
+    <li><code>AC-agent-metrics-6</code> <b>A metric check fails a sample whose statistic leaves its bounds.</b> A <code>metric</code> check with <code>stat</code> (<code>median</code>, <code>p90</code> or <code>max</code>) and <code>min</code> and/or <code>max</code> judges the sample's values in scope with those values as evidence, pass rate and <code>passThreshold</code> work as for any check, and a sample with no value in scope passes with a message that nothing was measured.</li>
+    <li><code>AC-agent-metrics-10</code> <b>A failed metric check shows each sample against its bound.</b> The run page shows it without a click: each sample's values, its statistic within or over the bound, and the run's median and P90 beside them; checks within their bounds stay hidden until asked for.</li>
+  </ul>
+  <h3>When a check is about a span of the conversation</h3>
+  <ul class="checks">
+    <li><code>AC-agent-metrics-7</code> <b>A check with <code>during</code> sees only what happened while a state held.</b> <code>where.during: { event, data }</code> keeps the items after each event of that type whose data contains <code>data</code>, up to the next event of that type or the end, across turns; the check is judged in each span on its own and passes only when it passes in every span, and a check whose state never held fails with a message that the state never held, so a misspelt or vanished state never passes unseen.</li>
+  </ul>
+</section>
+
+<section data-role="decisions">
+  <h2>What we do not promise, and why</h2>
+  <ul class="leads">
+    <li><b>No live barge-in by the simulated caller.</b> A scenario tests a cut by starting from a prepared history that ends in a cut reply, the cut as an event the agent declares, and goes on live from there; a live cut would land at a different moment in each sample and make the check flaky.</li>
+    <li><b>No bound over a whole run.</b> A bound is a check judged per sample, so a run's figures are read, not passed or failed.</li>
+  </ul>
+  <h3>Rejected approaches</h3>
+  <div class="cols">
+    <div class="rejected"><h4>A metric as a new kind of item in the answer</h4><p>The agent already reports a silence as an event with its milliseconds; a second item would carry the same number twice and need a new contract and SDK release.</p></div>
+    <div class="rejected"><h4>A dedicated node scope</h4><p>Every item would have to carry its node, a new contract field, and the scope would know only nodes; a span between events covers a node and any other state the agent reports.</p></div>
+  </div>
+</section>
+
+<p class="muted">Details on request: how values are pooled and ranked, the voice agent's side, the speech model facts behind spoken caller lines.</p>
+<!-- CONTENT END -->
+</main>
+</div>
+
+<script type="module">
+const root = document.documentElement;
+/* data-lang survives when a host (a claude.ai artifact) wraps the page in its own <html> */
+const lang = (root.dataset.lang || root.lang || "en").slice(0, 2);
+const T = {
+  en: { decision: "Decision", risk: "Risk", warn: "Watch out", note: "Note", ok: "Verified", assumption: "Assumption",
+        chosen: " ✓ chosen", recommended: "recommended", before: "Before", after: "After", 
+        comment: "💬 Comment", commented: "💬 Commented", commentPh: "Your comment on this section for the agent…",
+        otherPh: "Your own answer or a note…", generalPh: "General feedback for the agent…",
+        approve: "✅ Approve", changes: "✏️ Request changes", copy: "Copy feedback for the agent",
+        copied: "Copied. Paste it into the chat with the agent.", clear: "Clear all my feedback on this page", theme: "Theme",
+        count: n => `${n} comment(s)/answer(s)`, fbTitle: "Feedback on", verdictOk: "APPROVED — go ahead.",
+        verdictChange: "CHANGES REQUESTED — update the document before going further.", answers: "Answers to open questions",
+        comments: "Comments on sections", general: "General feedback", recPick: "(recommended)", fallback: "Copy this text (Ctrl+C) and paste it into the chat:", close: "Close",
+        confirmClear: "Click again to clear",
+        dgHint: "Click, then wheel to zoom, drag to move · Ctrl+wheel zooms · double click or Esc: whole",
+        dgIn: "Zoom in", dgOut: "Zoom out", dgFit: "Back to the whole diagram", dgBig: "Open large (Esc closes)",
+        acOne: "🔍 How is it tested?", acOneTip: "Copy a prompt for an LLM: explain how the tests of this criterion check it",
+        acAll: "🔍 Copy a prompt: how are all criteria tested?", acCopied: "Prompt copied. Paste it into an LLM that sees the repository.",
+        acAsk: ids => `Explain at the level of ideas, not code, how the guardrails (tests, lint rules, configs) assigned to ${ids} check that the project keeps ${ids.includes(",") ? "these acceptance criteria" : "this acceptance criterion"}. I want to judge whether these tests are sensible and solid, or check little.`,
+        acSpec: "Spec", acCrit: "Criteria",
+        acSteps: ids => [
+          `Find every guardrail naming ${ids}: if the project has \`just criteria\`, run \`just criteria <id>\` for each id; otherwise search the repository for the id.`,
+          "For each guardrail, in plain words: what situation it sets up, what it does, what it asserts, and which way of breaking the criterion it would catch.",
+          "Then judge it: which realistic ways of breaking the criterion would pass every guardrail unnoticed? Does any test only walk the path without asserting the result, mock away the very thing it should check, assert something trivial, or not run on the gate?",
+          "Verdict per criterion: solid / partial / weak, one sentence why, and the single check that would close the biggest gap.",
+        ],
+        acMany: "Answer one short section per criterion, then a table: criterion | guardrails | verdict | biggest gap.",
+        acNoEdit: "Do not change any code or files: this is an explanation for a human reviewer." },
+  pl: { decision: "Decyzja", risk: "Ryzyko", warn: "Uwaga", note: "Notatka", ok: "Zweryfikowane", assumption: "Założenie",
+        chosen: " ✓ wybrane", recommended: "rekomendowane", before: "Przed", after: "Po", 
+        comment: "💬 Skomentuj", commented: "💬 Skomentowane", commentPh: "Twój komentarz do tej sekcji dla agenta…",
+        otherPh: "Własna odpowiedź albo uwaga…", generalPh: "Uwagi ogólne dla agenta…",
+        approve: "✅ Zatwierdzam", changes: "✏️ Poprawki", copy: "Kopiuj feedback dla agenta",
+        copied: "Skopiowane. Wklej to agentowi w czacie.", clear: "Wyczyść mój feedback na tej stronie", theme: "Motyw",
+        count: n => `komentarze/odpowiedzi: ${n}`, fbTitle: "Feedback do", verdictOk: "ZATWIERDZAM — działaj dalej.",
+        verdictChange: "POPRAWKI — popraw dokument, zanim pójdziesz dalej.", answers: "Odpowiedzi na otwarte pytania",
+        comments: "Komentarze do sekcji", general: "Uwagi ogólne", recPick: "(rekomendowane)", fallback: "Skopiuj ten tekst (Ctrl+C) i wklej agentowi:", close: "Zamknij",
+        confirmClear: "Kliknij ponownie, aby wyczyścić",
+        dgHint: "Kliknij, potem kółko przybliża, przeciąganie przesuwa · Ctrl+kółko · dwuklik albo Esc: całość",
+        dgIn: "Przybliż", dgOut: "Oddal", dgFit: "Wróć do całego diagramu", dgBig: "Otwórz duży (Esc zamyka)",
+        acOne: "🔍 Jak to jest testowane?", acOneTip: "Kopiuj prompt dla LLM-a: wyjaśnij, jak testy tego kryterium je sprawdzają",
+        acAll: "🔍 Kopiuj prompt: jak testowane są wszystkie kryteria?", acCopied: "Prompt skopiowany. Wklej go LLM-owi, który widzi repozytorium.",
+        acAsk: ids => `Wyjaśnij koncepcyjnie, na poziomie idei, nie kodu, w jaki sposób guardraile (testy, reguły lintera, konfiguracja) przypisane do ${ids} sprawdzają, że projekt ${ids.includes(",") ? "przestrzega tych kryteriów akceptacji" : "przestrzega tego kryterium akceptacji"}. Chcę ocenić, czy te testy są sensowne i solidne, czy sprawdzają niewiele.`,
+        acSpec: "Specyfikacja", acCrit: "Kryteria",
+        acSteps: ids => [
+          `Znajdź wszystkie guardraile, które nazywają ${ids}: jeśli projekt ma \`just criteria\`, uruchom \`just criteria <id>\` dla każdego id; w przeciwnym razie przeszukaj repozytorium po id.`,
+          "Dla każdego guardraila prostymi słowami: jaką sytuację przygotowuje, co robi, co asercją sprawdza i jaki sposób złamania kryterium by wyłapał.",
+          "Potem oceń: jakie realistyczne sposoby złamania kryterium przeszłyby niezauważone przez wszystkie guardraile? Czy któryś test tylko przechodzi ścieżkę bez sprawdzenia wyniku, mockuje dokładnie to, co powinien sprawdzić, sprawdza coś trywialnego albo nie jest uruchamiany na gate?",
+          "Werdykt dla każdego kryterium: solidnie / częściowo / słabo, jedno zdanie dlaczego i jeden test, który zamknąłby największą lukę.",
+        ],
+        acMany: "Odpowiedz krótką sekcją na każde kryterium, a na końcu tabelą: kryterium | guardraile | werdykt | największa luka.",
+        acNoEdit: "Nie zmieniaj kodu ani plików: to wyjaśnienie dla człowieka, który ocenia testy." },
+};
+const S = T[lang] || T.en;
+for (const k of ["decision", "risk", "warn", "note", "ok", "assumption", "chosen", "recommended"]) {
+  root.style.setProperty(`--t-${k}`, JSON.stringify(S[k]));
+}
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const el = (tag, attrs = {}, html = "") => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
+/* raw blocks escape the closing script tag and the comment opener with a backslash; undo that here */
+const dedent = s => {
+  const lines = s.replace(/<\\\/script/gi, "<\/script").replace(/<\\!--/g, "<\x21--").replace(/^\s*\n/, "").replace(/\s+$/, "").split("\n");
+  const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^\s*/)[0].length));
+  return lines.map(l => l.slice(Number.isFinite(ind) ? ind : 0)).join("\n");
+};
+const parseNotes = node => { try { return JSON.parse(node.dataset.notes || "[]"); } catch (e) { console.warn("bad data-notes", node, e); return []; } };
+const inRange = (n, spec) => String(spec).split(",").some(part => { const [a, b] = part.split("-").map(Number); return b ? n >= a && n <= b : n === a; });
+const extLang = { js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascript", ts: "typescript", tsx: "typescript", py: "python", rb: "ruby", rs: "rust", go: "go", java: "java", kt: "kotlin", cs: "csharp", cpp: "cpp", cc: "cpp", c: "c", h: "c", hpp: "cpp", php: "php", swift: "swift", sh: "bash", bash: "bash", zsh: "bash", yml: "yaml", yaml: "yaml", json: "json", toml: "ini", ini: "ini", md: "markdown", html: "xml", xml: "xml", vue: "xml", svelte: "xml", css: "css", scss: "scss", sql: "sql", dockerfile: "dockerfile", tf: "hcl", lua: "lua", dart: "dart" };
+const langOf = (file, explicit) => explicit || extLang[(file || "").split(".").pop().toLowerCase()] || "";
+const annoHTML = (n, i) => `<div class="anno"><span class="pin">${i + 1}</span><div>${n.label ? `<b>${esc(n.label)}</b> — ` : ""}${n.html || esc(n.note || "")}</div></div>`;
+const codeCell = (text, lng) => `<td class="cx" data-lang="${lng}">${esc(text) || " "}</td>`;
+
+/* plain code blocks: <script type="text/x-code" data-file data-lang data-start data-notes data-title> */
+for (const src of document.querySelectorAll('script[type="text/x-code"]')) {
+  const d = src.dataset, lng = langOf(d.file, d.lang), start = Number(d.start || 1);
+  const notes = parseNotes(src);
+  const lines = dedent(src.textContent).split("\n");
+  let rows = "";
+  lines.forEach((line, i) => {
+    const n = start + i, hit = notes.map((x, j) => [x, j]).filter(([x]) => inRange(n, x.lines ?? x.line));
+    rows += `<tr class="${hit.length ? "hl" : ""}"><td class="ln">${n}</td>${codeCell(line, lng)}</tr>`;
+    const ends = hit.filter(([x]) => { const spec = String(x.lines ?? x.line); const last = Math.max(...spec.split(/[,-]/).map(Number)); return last === n; });
+    if (ends.length) rows += `<tr class="note-row"><td></td><td>${ends.map(([x, j]) => annoHTML(x, j)).join("")}</td></tr>`;
+  });
+  const head = d.file || d.title ? `<div class="code-head">${d.file ? `<span class="fname">${esc(d.file)}</span>` : ""}${d.title ? `<span>${esc(d.title)}</span>` : ""}${d.summary ? `<span class="summary">${esc(d.summary)}</span>` : ""}</div>` : "";
+  const card = el("div", { class: "code-card" }, `${head}<div class="code-scroll"><table class="code">${rows}</table></div>`);
+  src.replaceWith(card);
+}
+
+/* drawn diagrams: shown whole at rest. Zoomed or activated (a click, Ctrl/⌘+wheel, a key, a button), the figure is
+   the viewport: full width, at least 60% of the window high, or the whole window when opened large. The view is a
+   scale k (screen px per diagram unit) and the diagram point at the viewport's top left (x, y); both theme SVGs get
+   the viewBox x y w/k h/k, the viewport's own proportions, so nothing is letterboxed and text stays sharp. The
+   wheel is taken only after a click (Escape or a click outside releases it) or with Ctrl/⌘. */
+const DG_MAX = 4;  /* the most: four times the natural size */
+document.querySelectorAll("figure.diagram[data-mermaid]").forEach(fig => {
+  const svgs = [...fig.querySelectorAll(".dg > svg")], first = svgs[0];
+  const vb0 = first && first.getAttribute("viewBox");
+  const base = vb0 && vb0.split(/[\s,]+/).map(Number);
+  if (!base || base.length !== 4) return;
+  const [bx, by, bw, bh] = base;
+  let k = 1, x = bx, y = by, spacer = null;
+  const shown = () => svgs.find(v => v.getClientRects().length) || first;
+  const port = () => { const r = shown().getBoundingClientRect(); return [r.width, r.height, r]; };
+  const isOpen = () => fig.classList.contains("open");
+  /* from the whole diagram fitted in the viewport (or its natural size, when smaller) to DG_MAX */
+  const limit = s => { const [w, h] = port(); return Math.min(Math.max(s, Math.min(w / bw, h / bh, 1)), DG_MAX); };
+  /* keep the viewport's middle on the same diagram point while the scale or the viewport changes */
+  const rescale = (s, change = () => { }) => {
+    const [w, h] = port(), mx = x + w / 2 / k, my = y + h / 2 / k;
+    change();
+    const [w2, h2] = port();
+    k = limit(s); x = mx - w2 / 2 / k; y = my - h2 / 2 / k; apply();
+  };
+  const apply = () => {
+    const [w, h] = port();
+    const vw = w / k, vh = h / k, keep = Math.min(80, w / 3, h / 3) / k;  /* keep part of the drawing in view */
+    x = Math.min(Math.max(x, bx - vw + keep), bx + bw - keep);
+    y = Math.min(Math.max(y, by - vh + keep), by + bh - keep);
+    svgs.forEach(v => v.setAttribute("viewBox", `${x} ${y} ${vw} ${vh}`));
+  };
+  const open = () => {
+    if (isOpen()) return;
+    const rest = port(), restK = rest[0] / bw;
+    fig.style.setProperty("--dg-h", `${Math.round(Math.min(innerHeight * .9, Math.max(360, innerHeight * .6, rest[1])))}px`);
+    fig.classList.add("open");
+    const [w, h] = port();
+    k = limit(restK); x = bx + bw / 2 - w / 2 / k; y = by + bh / 2 - h / 2 / k;
+    apply();
+  };
+  const big = on => {
+    open();
+    rescale(k, () => {
+      if (on && !spacer) { spacer = el("div"); spacer.style.height = `${fig.offsetHeight}px`; fig.before(spacer); }
+      if (!on && spacer) { spacer.remove(); spacer = null; }
+      /* large: the drawing takes the window less the strip, the caption and the figure's padding */
+      const chrome = fig.offsetHeight - shown().parentElement.offsetHeight;
+      fig.classList.toggle("big", on);
+      if (on) { fig.dataset.restH = fig.style.getPropertyValue("--dg-h"); fig.style.setProperty("--dg-h", `${innerHeight - chrome - 30}px`); }
+      else fig.style.setProperty("--dg-h", fig.dataset.restH);
+    });
+    if (on) fig.focus();
+  };
+  const rest = () => {
+    if (spacer) big(false);
+    fig.classList.remove("open", "active", "dragging");
+    svgs.forEach(v => v.setAttribute("viewBox", vb0));
+  };
+  /* zoom by f around a point of the viewport given in screen px from its top left */
+  const zoom = (f, px, py) => {
+    open();
+    const [w, h] = port();
+    px = px ?? w / 2; py = py ?? h / 2;
+    const ux = x + px / k, uy = y + py / k;
+    k = limit(k * f); x = ux - px / k; y = uy - py / k; apply();
+  };
+  const pan = (dx, dy) => { open(); x -= dx / k; y -= dy / k; apply(); };
+  const local = e => { const r = port()[2]; return [e.clientX - r.left, e.clientY - r.top]; };
+  fig.dgZoom = zoom; fig.dgRest = rest; fig.dgBig = big;  /* for scripts that drive it */
+  fig.tabIndex = 0;
+  fig.classList.add("zoomable");
+  const bar = el("div", { class: "dg-bar" });
+  bar.append(el("p", { class: "dg-hint" }, esc(S.dgHint)));
+  const box = el("div", { class: "dg-zoom" });
+  for (const [label, title, act] of [["+", S.dgIn, () => zoom(1.5)], ["−", S.dgOut, () => zoom(1 / 1.5)],
+                                     ["⤢", S.dgFit, rest], ["⛶", S.dgBig, () => big(!spacer)]]) {
+    const b = el("button", { type: "button", title, "aria-label": title }, label);
+    b.onclick = e => { e.stopPropagation(); act(); };
+    box.append(b);
+  }
+  bar.append(box);
+  fig.prepend(bar);
+  const activate = on => { fig.classList.toggle("active", on); if (on) open(); };
+  document.addEventListener("pointerdown", e => { if (!fig.contains(e.target)) fig.classList.remove("active"); });
+  addEventListener("resize", () => { if (isOpen()) rescale(k); });
+  fig.addEventListener("keydown", e => {
+    const step = 40, keys = { "+": () => zoom(1.25), "=": () => zoom(1.25), "-": () => zoom(0.8), "0": rest,
+      ArrowLeft: () => pan(step, 0), ArrowRight: () => pan(-step, 0), ArrowUp: () => pan(0, step), ArrowDown: () => pan(0, -step),
+      Escape: rest };
+    if (keys[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); keys[e.key](); }
+  });
+  fig.addEventListener("wheel", e => {
+    if (!fig.classList.contains("active") && !e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    open();
+    const [px, py] = local(e);
+    zoom(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), px, py);
+  }, { passive: false });
+  fig.addEventListener("dblclick", e => { if (!e.target.closest(".dg-bar")) rest(); });
+  const pts = new Map();
+  let pinch = 0;
+  fig.querySelectorAll(".dg").forEach(dg => {
+    dg.addEventListener("pointerdown", e => {
+      const touch = e.pointerType === "touch", was = fig.classList.contains("active");
+      activate(true);
+      if (touch && !was) return;  /* the first touch only activates; the page keeps scrolling until then */
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      try { dg.setPointerCapture(e.pointerId); } catch { }
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    });
+    dg.addEventListener("pointermove", e => {
+      const prev = pts.get(e.pointerId);
+      if (!prev) return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const [px, py] = local({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 });
+        if (pinch) zoom(d / pinch, px, py);
+        pinch = d;
+      } else {
+        fig.classList.add("dragging");
+        pan(e.clientX - prev[0], e.clientY - prev[1]);
+      }
+    });
+    const up = e => { pts.delete(e.pointerId); pinch = 0; if (!pts.size) fig.classList.remove("dragging"); };
+    dg.addEventListener("pointerup", up);
+    dg.addEventListener("pointercancel", up);
+  });
+});
+
+/* before/after media: <div class="media-pair"><figure class="media before">…</figure><figure class="media after">…</figure></div>; on a phone one shows at a time */
+document.querySelectorAll(".media-pair").forEach(pair => {
+  if (pair.querySelectorAll(":scope > .media").length < 2) return;
+  const bar = el("div", { class: "media-toggle" });
+  const show = which => { pair.dataset.show = which; [...bar.children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.which === which))); };
+  for (const which of ["before", "after"]) {
+    const b = el("button", { type: "button", "data-which": which }); b.textContent = S[which]; b.onclick = () => show(which); bar.append(b);
+  }
+  pair.prepend(bar); show("after");
+});
+
+/* tables scroll on phones */
+document.querySelectorAll("main table:not(.code)").forEach(tb => { if (!tb.parentElement.classList.contains("table-wrap")) { const w = el("div", { class: "table-wrap" }); tb.replaceWith(w); w.append(tb); } });
+
+const board = root.dataset.kind === "board";
+/* the owner comments section by section on what he approves: a spec and a plan */
+const commentable = ["spec", "plan", "roadmap"].includes(root.dataset.kind);
+
+/* every section gets an id: the key of its comment */
+const secs = [...document.querySelectorAll("main > section")];
+secs.forEach((s, i) => {
+  const h = s.querySelector("h2"); if (!h || s.id) return;
+  s.id = "s-" + (h.textContent.toLowerCase().normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || i);
+});
+
+/* ---------- feedback ---------- */
+/* the repository path set by vdoc.py: stable across artifact versions, unlike location.pathname */
+const source = root.dataset.source || decodeURIComponent(location.pathname);
+const key = "suwagent-feedback:" + source;
+const store = { load() { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } }, save(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { } } };
+const fb = Object.assign({ sections: {}, answers: {}, other: {}, general: "", verdict: "" }, store.load());
+const persist = () => { store.save(fb); updateCount(); };
+
+secs.forEach(s => {
+  const h = s.querySelector("h2"); if (!h || !commentable) return;
+  const btn = el("button", { class: "sec-comment-btn", type: "button" });
+  const box = el("div", { class: "sec-comment" });
+  const ta = el("textarea", { placeholder: S.commentPh, rows: "2" });
+  ta.value = fb.sections[s.id]?.text || "";
+  box.append(ta); box.hidden = !ta.value;
+  const paint = () => { btn.textContent = ta.value.trim() ? S.commented : S.comment; btn.classList.toggle("has", !!ta.value.trim()); };
+  btn.onclick = () => { box.hidden = !box.hidden; if (!box.hidden) ta.focus(); };
+  ta.oninput = () => { if (ta.value.trim()) fb.sections[s.id] = { title: h.textContent, text: ta.value }; else delete fb.sections[s.id]; paint(); persist(); };
+  paint(); s.append(btn, box);
+});
+
+document.querySelectorAll(".questions fieldset").forEach((fs, i) => {
+  const id = fs.dataset.id || "q" + (i + 1); fs.dataset.id = id;
+  const inputs = [...fs.querySelectorAll("input")];
+  inputs.forEach(inp => { inp.name = inp.name || id; const saved = fb.answers[id]; if (saved && [].concat(saved).includes(inp.value)) inp.checked = true; });
+  fs.addEventListener("change", () => { const v = inputs.filter(x => x.checked).map(x => x.value); if (v.length) fb.answers[id] = v; else delete fb.answers[id]; persist(); });
+  if (!fs.querySelector("textarea")) fs.append(el("textarea", { placeholder: S.otherPh, rows: "1" }));
+  const ta = fs.querySelector("textarea"); ta.value = fb.other[id] || "";
+  ta.oninput = () => { if (ta.value.trim()) fb.other[id] = ta.value; else delete fb.other[id]; persist(); };
+});
+
+const bar = el("div", { class: "feedback-bar" });
+bar.innerHTML = `<div class="inner"><span class="verdict"><button type="button" class="ok" data-v="approve">${S.approve}</button><button type="button" class="change" data-v="changes">${S.changes}</button></span><textarea rows="1" placeholder="${esc(S.generalPh)}"></textarea><button type="button" class="primary copy">${esc(S.copy)}<span class="n"></span></button><button type="button" class="clear icon" title="${esc(S.clear)}" aria-label="${esc(S.clear)}">🗑</button><button type="button" class="theme icon" title="${esc(S.theme)}" aria-label="${esc(S.theme)}">◐</button></div>`;
+if (!board) document.body.append(bar);
+const gta = bar.querySelector("textarea"); gta.value = fb.general || "";
+gta.oninput = () => { fb.general = gta.value; persist(); };
+const vbtns = [...bar.querySelectorAll(".verdict button")];
+const paintV = () => vbtns.forEach(b => b.setAttribute("aria-pressed", String(fb.verdict === b.dataset.v)));
+vbtns.forEach(b => b.onclick = () => { fb.verdict = fb.verdict === b.dataset.v ? "" : b.dataset.v; paintV(); persist(); });
+paintV();
+function updateCount() { const n = Object.keys(fb.sections).length + new Set([...Object.keys(fb.answers), ...Object.keys(fb.other)]).size + (fb.general.trim() ? 1 : 0); const c = bar.querySelector(".n"); c.textContent = n ? String(n) : ""; c.title = n ? S.count(n) : ""; }
+updateCount();
+
+function feedbackText() {
+  const kind = root.dataset.kind || "document";
+  const out = [`${S.fbTitle} ${kind}: "${document.title}"`, source, ""];
+  if (fb.verdict) out.push(fb.verdict === "approve" ? S.verdictOk : S.verdictChange, "");
+  const qs = [...document.querySelectorAll(".questions fieldset")].filter(fs => fb.answers[fs.dataset.id] || fb.other[fs.dataset.id]);
+  if (qs.length) {
+    out.push(`## ${S.answers}`);
+    for (const fs of qs) {
+      const id = fs.dataset.id, q = fs.querySelector("legend")?.textContent.trim() || id;
+      const picked = [...fs.querySelectorAll("input")].filter(x => x.checked).map(x => { const lab = x.closest("label"); const txt = (lab?.querySelector("b")?.textContent || lab?.querySelector("span")?.textContent || x.value).trim(); return txt + (lab?.hasAttribute("data-recommended") ? " " + S.recPick : ""); });
+      out.push(`- [${id}] ${q}`); if (picked.length) out.push(`  → ${picked.join("; ")}`); if (fb.other[id]) out.push(`  → ${fb.other[id].trim()}`);
+    }
+    out.push("");
+  }
+  const cs = secs.filter(s => fb.sections[s.id]);
+  if (cs.length) { out.push(`## ${S.comments}`); for (const s of cs) out.push(`- ${fb.sections[s.id].title} (#${s.id}): ${fb.sections[s.id].text.trim()}`); out.push(""); }
+  if (fb.general.trim()) out.push(`## ${S.general}`, fb.general.trim(), "");
+  return out.join("\n").trim() + "\n";
+}
+const toast = msg => { const x = el("div", { class: "toast" }); x.textContent = msg; document.body.append(x); setTimeout(() => x.remove(), 2600); };
+const copyText = async (text, done) => {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch {
+    const box = el("div", { class: "copy-fallback" }); box.innerHTML = `<b>${esc(S.fallback)}</b><textarea readonly></textarea><button type="button">${esc(S.close)}</button>`;
+    box.querySelector("textarea").value = text; box.querySelector("button").onclick = () => box.remove(); document.body.append(box); box.querySelector("textarea").select();
+  }
+};
+bar.querySelector(".copy").onclick = () => copyText(feedbackText(), S.copied);
+
+/* spec criteria: buttons that copy a prompt asking an LLM how the guardrails of a criterion check it. Added here, never
+   written into the file, so vdoc.py ids / criteria (and `just criteria`) still read exactly one id per <li> */
+const acRe = /\bAC-[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*-\d+\b/;
+const acItems = root.dataset.kind !== "spec" ? [] : [...document.querySelectorAll('main section[data-role="acceptance"] li')]
+  .map(li => {
+    const id = li.textContent.match(acRe)?.[0]; if (!id) return null;
+    const c = li.cloneNode(true); c.querySelectorAll(".evidence").forEach(x => x.remove());
+    return { li, id, text: c.textContent.replace(id, "").replace(/\s+/g, " ").trim() };
+  }).filter(Boolean);
+const acPrompt = items => {
+  const ids = items.map(x => x.id).join(", ");
+  return [S.acAsk(ids), "", `${S.acSpec}: "${document.title}" (${source})`, `${S.acCrit}:`, ...items.map(x => `- ${x.id}: ${x.text}`), "",
+    ...S.acSteps(ids).map((s, i) => `${i + 1}. ${s}`), ...(items.length > 1 ? ["", S.acMany] : []), "", S.acNoEdit].join("\n") + "\n";
+};
+acItems.forEach(x => {
+  const b = el("button", { class: "ac-explain", type: "button", title: S.acOneTip }); b.textContent = S.acOne;
+  b.onclick = () => copyText(acPrompt([x]), S.acCopied);
+  x.li.insertBefore(b, x.li.querySelector(".evidence"));
+});
+if (acItems.length > 1) {
+  const b = el("button", { class: "ac-explain all", type: "button" }); b.textContent = S.acAll;
+  b.onclick = () => copyText(acPrompt(acItems), S.acCopied);
+  acItems.at(-1).li.closest("ul, ol").after(b);
+}
+/* a second click confirms: confirm() is refused inside claude.ai artifacts */
+const clearBtn = bar.querySelector(".clear");
+clearBtn.onclick = () => {
+  if (clearBtn.dataset.armed) { try { localStorage.removeItem(key); } catch { } location.reload(); return; }
+  clearBtn.dataset.armed = "1"; clearBtn.title = S.confirmClear; toast(S.confirmClear);
+  setTimeout(() => { delete clearBtn.dataset.armed; clearBtn.title = S.clear; }, 3000);
+};
+
+/* theme toggle: auto → light → dark */
+const themes = ["", "light", "dark"];
+try { const th = localStorage.getItem("suwagent-theme"); if (th) root.dataset.theme = th; } catch { }
+bar.querySelector(".theme").onclick = () => {
+  const next = themes[(themes.indexOf(root.dataset.theme || "") + 1) % themes.length];
+  if (next) root.dataset.theme = next; else delete root.dataset.theme;
+  try { localStorage.setItem("suwagent-theme", next); } catch { }
+  highlight();
+};
+
+/* render parameters for vdoc.py shot / render: #only=<element id or section data-role>&theme=light|dark&zoom=2 (not saved) */
+const hp = new URLSearchParams(location.hash.slice(1));
+if (["light", "dark"].includes(hp.get("theme"))) root.dataset.theme = hp.get("theme");
+if (Number(hp.get("zoom")) > 0) root.style.zoom = hp.get("zoom");
+const only = hp.get("only") && (document.getElementById(hp.get("only")) || document.querySelector(`main > section[data-role="${CSS.escape(hp.get("only"))}"]`));
+if (only) {
+  only.querySelectorAll(".sec-comment-btn, .sec-comment, .ac-explain").forEach(x => x.remove());
+  /* a <main>, so a section keeps its `main > section` card look */
+  const frame = el("main", { class: "vdoc-frame" }); frame.append(only); document.body.replaceChildren(frame);
+}
+
+/* ---------- progressive enhancement from CDNs (the page reads fine without them) ---------- */
+let hljsReady = null;
+function highlight() {
+  hljsReady = hljsReady || new Promise((res, rej) => { const s = el("script", { src: "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" }); s.onload = res; s.onerror = rej; document.head.append(s); });
+  hljsReady.then(() => {
+    document.querySelectorAll("td.cx[data-lang]:not([data-hl])").forEach(td => {
+      const lng = td.dataset.lang; if (!lng || !window.hljs.getLanguage(lng)) return;
+      td.innerHTML = window.hljs.highlight(td.textContent, { language: lng, ignoreIllegals: true }).value || " "; td.dataset.hl = "1";
+    });
+  }).catch(() => { });
+}
+highlight();
+</script>
+</body>
+</html>

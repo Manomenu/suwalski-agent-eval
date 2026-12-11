@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Suwageval.AgentSdk;
 using Suwageval.AgentSdk.Conversations;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Agents;
@@ -42,7 +43,9 @@ internal sealed partial class RunRechecker(
                 var verdictsOf = (await runs.ListCheckResultsAsync(verdictsId, cancellationToken)).ToLookup(verdict =>
                     verdict.ScenarioResultId
                 );
-                var agentSamples = (await agents.GetAsync(run.AgentId.ToString(), cancellationToken))?.Samples;
+                var agent = await agents.GetAsync(run.AgentId.ToString(), cancellationToken);
+                var agentSamples = agent?.Samples;
+                var metrics = agent?.Metrics ?? [];
                 var plan = RecheckScope.Of(sourceSamples, await scenarios.ListAsync(run.AgentId, cancellationToken: cancellationToken));
                 var checksByScenario = (await checks.ListAsync(run.AgentId, cancellationToken: cancellationToken)).ToLookup(check =>
                     check.ScenarioKey
@@ -63,6 +66,7 @@ internal sealed partial class RunRechecker(
                         kept[sample.ScenarioId],
                         sample,
                         agentSamples,
+                        metrics,
                         [
                             .. verdictSampleOf.TryGetValue((sample.ScenarioId, sample.Sample), out var verdictSample)
                                 ? verdictsOf[verdictSample]
@@ -82,6 +86,7 @@ internal sealed partial class RunRechecker(
         Rechecked scenario,
         ScenarioResultRow sample,
         int? agentSamples,
+        IReadOnlyList<MetricDefinition> metrics,
         IReadOnlyList<CheckResultRow> sourceVerdicts,
         CancellationToken cancellationToken
     )
@@ -95,7 +100,16 @@ internal sealed partial class RunRechecker(
                 var same = sourceVerdicts.FirstOrDefault(verdict => verdict.CheckId == row.Id && verdict.CheckRevision == row.Revision);
                 results.Add(
                     same is null
-                        ? await CheckEvaluation.EvaluateAsync(judge, argumentJudge, row, input, scenario.Content, trace, cancellationToken)
+                        ? await CheckEvaluation.EvaluateAsync(
+                            judge,
+                            argumentJudge,
+                            row,
+                            input,
+                            scenario.Content,
+                            trace,
+                            metrics,
+                            cancellationToken
+                        )
                         : new NewCheckResult(
                             row.Id,
                             row.Revision,
@@ -103,7 +117,8 @@ internal sealed partial class RunRechecker(
                             same.Evidence,
                             same.Message,
                             same.NotJudged,
-                            same.JudgeModel
+                            same.JudgeModel,
+                            same.Metric
                         )
                 );
             }

@@ -13,4 +13,6 @@ public sealed record VariantRun
     public double? MedianMs { get; init; }
 
     public double? P95Ms { get; init; }
+
+    public IReadOnlyList<MetricPoint> Metrics { get; init; } = [];
 }

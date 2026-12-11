@@ -28,6 +28,165 @@ public sealed class ValidatorTests
         );
     }
 
+    private static AgentContract MetricContract { get; } =
+        TestAgent.Contract with
+        {
+            Context = TestAgent.Contract.Context with
+            {
+                Events =
+                [
+                    new EventDeclaration
+                    {
+                        Type = "reply.sent",
+                        DataSchema = JsonDocument
+                            .Parse("""{"type":"object","properties":{"latencyMs":{"type":"integer"},"text":{"type":"string"}}}""")
+                            .RootElement.Clone(),
+                    },
+                ],
+            },
+        };
+
+    private const string MetricAgent = """
+        name: shop-agent
+        endpointUrl: http://localhost:7010
+        metrics:
+          - name: answer-time
+            description: How long a reply took.
+            event: reply.sent
+            value: latencyMs
+            unit: ms
+            better: lower
+        """;
+
+    private static ValidationResult ValidateMetrics(string agent, string scenario = TestAgent.Scenario) =>
+        Validator.Validate("agent.yaml", agent, [new SourceText("s.yaml", scenario)], MetricContract);
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-1")]
+    public void A_metric_naming_a_declared_event_and_a_numeric_property_is_valid()
+    {
+        var result = ValidateMetrics(MetricAgent);
+
+        Assert.Empty(result.Problems);
+        var metric = Assert.Single(result.Agent?.Definition.Metrics ?? []);
+        Assert.Equal(MetricUnit.Ms, metric.Unit);
+        Assert.Equal(MetricBetter.Lower, metric.Better);
+    }
+
+    [Theory]
+    [Trait("criterion", "AC-agent-metrics-1")]
+    [InlineData("event: reply.sent", "event: reply.missing", "metrics[0].event", "does not declare the event type 'reply.missing'")]
+    [InlineData("value: latencyMs", "value: text", "metrics[0].value", "declares no number or integer property 'text'")]
+    [InlineData("value: latencyMs", "value: absent", "metrics[0].value", "declares no number or integer property 'absent'")]
+    [InlineData("unit: ms", "unit: seconds", "metrics[0].unit", "")]
+    [InlineData("\n    better: lower", "", "metrics[0]", "Missing required field: better")]
+    [InlineData("better: lower", "better: faster", "metrics[0].better", "better is 'lower' or 'higher'")]
+    [InlineData("    description: How long a reply took.\n", "", "metrics[0]", "Missing required field: description")]
+    [InlineData("name: answer-time", "name: Answer Time", "metrics[0].name", "kebab-case")]
+    [InlineData("name: answer-time", "name: turn-time", "metrics[0].name", "Suwageval's own turn time")]
+    public void A_bad_metric_is_a_problem_with_its_file_and_path(string replaced, string with, string path, string messagePart)
+    {
+        var result = ValidateMetrics(MetricAgent.Replace(replaced, with, StringComparison.Ordinal));
+
+        Assert.Contains(result.Problems, problem =>
+            problem.File == "agent.yaml" && problem.Path == path && problem.Message.Contains(messagePart, StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-1")]
+    public void A_metric_name_used_twice_is_a_problem() =>
+        AssertProblem(
+            ValidateMetrics(
+                MetricAgent
+                    + "\n  - name: answer-time\n    description: Again.\n    event: reply.sent\n    value: latencyMs\n    unit: ms\n    better: lower\n"
+            ),
+            "metrics[1].name",
+            "used twice"
+        );
+
+    private static string MetricCheckScenario(string check) => $"""
+        key: surge
+        conversation:
+          - user: hi
+        checks:
+          - key: slow
+            type: metric
+            {check}
+        """;
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-6")]
+    public void A_metric_check_with_a_known_metric_a_statistic_and_a_bound_is_valid() =>
+        Assert.Empty(ValidateMetrics(MetricAgent, MetricCheckScenario("metric: answer-time\n    stat: p90\n    max: 4000")).Problems);
+
+    [Theory]
+    [Trait("criterion", "AC-agent-metrics-6")]
+    [InlineData("metric: answer-time\n    stat: p90", "checks[0]", "at least one of 'min', 'max'")]
+    [InlineData("metric: answer-time\n    stat: p95\n    max: 4000", "checks[0].stat", "")]
+    [InlineData("metric: unknown\n    stat: max\n    max: 4000", "checks[0].metric", "defines no metric 'unknown'")]
+    [InlineData("metric: answer-time\n    stat: max\n    min: 5\n    max: 4", "checks[0].min", "above max")]
+    public void A_bad_metric_check_is_a_problem(string check, string path, string messagePart) =>
+        AssertProblem(ValidateMetrics(MetricAgent, MetricCheckScenario(check)), path, messagePart);
+
+    private static string DuringScenario(string where) => $"""
+        key: surge
+        conversation:
+          - user: hi
+        checks:
+          - key: said
+            type: text
+            contains: [hello]
+            where:
+              {where}
+        """;
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-7")]
+    public void A_check_with_during_naming_a_declared_event_is_valid() =>
+        Assert.Empty(ValidateMetrics(MetricAgent, DuringScenario("during: { event: reply.sent, data: { text: hi } }")).Problems);
+
+    [Theory]
+    [Trait("criterion", "AC-agent-metrics-7")]
+    [InlineData("during: { event: reply.vanished }", "checks[0].where.during.event", "does not declare the event type 'reply.vanished'")]
+    [InlineData("during: { data: { text: hi } }", "checks[0].where.during", "Missing required field: event")]
+    public void A_bad_during_is_a_problem(string where, string path, string messagePart) =>
+        AssertProblem(ValidateMetrics(MetricAgent, DuringScenario(where)), path, messagePart);
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-7")]
+    public void A_metric_check_during_the_event_its_metric_is_measured_on_is_a_problem() =>
+        AssertProblem(
+            ValidateMetrics(
+                MetricAgent,
+                MetricCheckScenario("metric: answer-time\n    stat: max\n    max: 4000\n    where:\n      during: { event: reply.sent }")
+            ),
+            "checks[0].where.during.event",
+            "Use another event in during"
+        );
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-7")]
+    public void A_judged_check_cannot_be_limited_by_during() =>
+        AssertProblem(
+            ValidateMetrics(
+                MetricAgent,
+                """
+                key: surge
+                conversation:
+                  - user: hi
+                checks:
+                  - key: kind
+                    type: judge
+                    criteria: The agent is kind.
+                    where:
+                      during: { event: reply.sent }
+                """
+            ),
+            "checks[0].where.during",
+            "cannot be limited to a span"
+        );
+
     [Fact]
     public void A_correct_scenario_is_valid_and_counted()
     {

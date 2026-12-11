@@ -110,7 +110,8 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
         return RunReport.Results(
             run,
             await store.ListScenarioResultsAsync(runId, Cancellation),
-            await store.ListCheckResultsAsync(runId, Cancellation)
+            await store.ListCheckResultsAsync(runId, Cancellation),
+            []
         );
     }
 

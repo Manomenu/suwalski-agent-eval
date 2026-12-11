@@ -10,7 +10,7 @@ namespace Suwageval.Server.Agents;
 internal sealed class AgentStore(NpgsqlDataSource dataSource)
 {
     private const string AgentColumns =
-        "id, name, endpoint_url AS EndpointUrl, created_at AS CreatedAt, to_json(regression_branches)::text AS RegressionBranches, regression_history AS RegressionHistory, samples, evaluation, monitoring::text AS Monitoring, ac_guardrail_retry_limit AS AcGuardrailRetryLimit";
+        "id, name, endpoint_url AS EndpointUrl, created_at AS CreatedAt, to_json(regression_branches)::text AS RegressionBranches, regression_history AS RegressionHistory, samples, evaluation, monitoring::text AS Monitoring, ac_guardrail_retry_limit AS AcGuardrailRetryLimit, metrics::text AS MetricsJson";
 
     private const string VersionColumns =
         "id, agent_id AS AgentId, content::text AS Content, content_hash AS ContentHash, label, created_at AS CreatedAt, archived_at AS ArchivedAt";
@@ -57,6 +57,7 @@ internal sealed class AgentStore(NpgsqlDataSource dataSource)
         RegressionSettings? settings,
         AgentFeatures? features = null,
         int? acGuardrailRetryLimit = null,
+        IReadOnlyList<MetricDefinition>? metrics = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -66,7 +67,7 @@ internal sealed class AgentStore(NpgsqlDataSource dataSource)
                 $"""
                 UPDATE agents SET samples = @samples, regression_branches = @branches, regression_history = @history,
                                   evaluation = @evaluation, monitoring = @monitoring::jsonb,
-                                  ac_guardrail_retry_limit = @acGuardrailRetryLimit
+                                  ac_guardrail_retry_limit = @acGuardrailRetryLimit, metrics = @metrics::jsonb
                 WHERE id = @id RETURNING {AgentColumns}
                 """,
                 new
@@ -78,6 +79,7 @@ internal sealed class AgentStore(NpgsqlDataSource dataSource)
                     evaluation = features?.Evaluation ?? true,
                     monitoring = features?.Monitoring is { } monitoring ? JsonSerializer.Serialize(monitoring, ContractJson.Options) : null,
                     acGuardrailRetryLimit,
+                    metrics = metrics is { Count: > 0 } ? JsonSerializer.Serialize(metrics, ContractJson.Options) : null,
                 },
                 cancellationToken: cancellationToken
             )

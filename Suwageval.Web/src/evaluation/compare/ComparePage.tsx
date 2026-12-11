@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Failure } from "../../api/Failure";
 import { ModelJudgedIcon } from "../../verdict/ModelJudgedIcon";
 import { HeaderHelp } from "../../help/HeaderHelp";
+import { metricDirectionText } from "../../format/metrics";
+import { InfoPopover } from "../../help/InfoPopover";
 import { NoteBox } from "../../note/NoteBox";
 import { ChecksCount, SamplesCount } from "../runs/RunCounts";
 import { durationSummary, RUN_CHECKS_HELP, RUN_SAMPLES_HELP } from "../runs/results";
@@ -14,6 +16,7 @@ import { useTagFilter } from "../../tagFilter/useTagFilter";
 import { compareKeys, comparedVersionsQuery, comparisonQuery, setGroupNote, type ComparedRun, type RunComparison } from "./api";
 import { ColumnHeader, type BaselineInfo } from "./ColumnHeader";
 import { ChangeNote } from "./ChangeNote";
+import { MetricCell } from "./MetricCell";
 import {
     baselineOf,
     BETTER_BACKGROUND,
@@ -21,6 +24,9 @@ import {
     changeOfTrend,
     checksChange,
     deltaText,
+    METRIC_MARKS_HELP,
+    metricNames,
+    metricPoint,
     samplesChange,
     searchWithBaseline,
     TIME_DELTA_HELP,
@@ -285,6 +291,37 @@ function View({
                                     </td>
                                 ))}
                             </tr>
+                            {metricNames(variants.runs).map((name) => {
+                                const described = variants.runs
+                                    .map((variant) => metricPoint(variant, name))
+                                    .find((point) => point !== undefined);
+                                return (
+                                    <tr key={name}>
+                                        <td className="font-medium">
+                                            <div className="flex items-center gap-1.5">
+                                                <span>{name}</span>
+                                                {described !== undefined && (
+                                                    <InfoPopover about={name}>
+                                                        <p>{described.description}</p>
+                                                        <p>{metricDirectionText(described.better)}</p>
+                                                        <p className="text-xs text-muted-foreground">{METRIC_MARKS_HELP}</p>
+                                                    </InfoPopover>
+                                                )}
+                                            </div>
+                                        </td>
+                                        {variants.runs.map((variant, column) => (
+                                            <td key={variant.run.id}>
+                                                <MetricCell
+                                                    point={
+                                                        compared?.[column]?.metrics?.find((point) => point.name === name) ??
+                                                        metricPoint(variant, name)
+                                                    }
+                                                />
+                                            </td>
+                                        ))}
+                                    </tr>
+                                );
+                            })}
                             {variants.runs.some((variant) => variant.judgeModel != null) && (
                                 <tr>
                                     <td className="font-medium">Judge</td>

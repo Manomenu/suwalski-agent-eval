@@ -4,6 +4,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { components } from "../../api/openapi";
 
+export type MetricPoint = components["schemas"]["MetricPoint"];
 export type RunPassRates = components["schemas"]["RunPassRates"];
 
 const passRateKeys = { list: (name: string) => ["agents", name, "pass-rates"] as const };

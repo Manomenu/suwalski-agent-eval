@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Suwageval.AgentSdk;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 
 namespace Suwageval.Cli.Files;
@@ -32,7 +33,7 @@ internal static partial class ContractReader
                 source.Problem(
                     path,
                     typeof(T) == typeof(CheckInput)
-                        ? "A check needs a 'type' (tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, judge)."
+                        ? "A check needs a 'type' (tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, metric, judge)."
                         : "A conversation item needs a 'kind'."
                 )
             );
@@ -79,13 +80,17 @@ internal static partial class ContractReader
             return target == typeof(CheckInput)
                 ? (
                     path,
-                    $"Unknown check type '{value}' (the types: tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, judge)."
+                    $"Unknown check type '{value}' (the types: tool-called, tool-not-called, event, event-not-emitted, cited, text, message-count, metric, judge)."
                 )
                 : (path, $"Unknown kind '{value}' (the kinds: UserMessage, AssistantMessage, ToolCall, ToolResult, Retrieval, Event).");
         }
         if (message.Contains(nameof(MessageRole), StringComparison.Ordinal))
         {
             return (path, "role is user or assistant.");
+        }
+        if (message.Contains(nameof(MetricBetter), StringComparison.Ordinal))
+        {
+            return (path, "better is 'lower' or 'higher': say which direction of the number is an improvement.");
         }
         return (path, message);
     }

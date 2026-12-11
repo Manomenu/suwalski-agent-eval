@@ -18,6 +18,8 @@ export type ChangedCheck = components["schemas"]["ChangedCheck"];
 export type CheckRegression = components["schemas"]["CheckRegression"];
 export type RegressionState = components["schemas"]["RegressionState"];
 export type RegressionSummary = components["schemas"]["RegressionSummary"];
+export type RunMetric = components["schemas"]["RunMetric"];
+export type MetricStat = components["schemas"]["MetricStat"];
 export type ConversationItem = components["schemas"]["ConversationItem"];
 
 export const runKeys = {

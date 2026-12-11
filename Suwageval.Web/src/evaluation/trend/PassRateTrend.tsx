@@ -3,7 +3,7 @@ import { Paper } from "@maniumek/suwfrontkit";
 import { HeaderHelp } from "../../help/HeaderHelp";
 import { percentText } from "../../charts/chartStyle";
 import { TrendChart } from "./TrendChart";
-import { CHANGE_MARKS_HELP, TREND_MIN_RUNS, trendRows, trendSeries } from "./trend";
+import { CHANGE_MARKS_HELP, shownSeries, TREND_MIN_RUNS, trendRows, trendSeries } from "./trend";
 import { type RunPassRates } from "./api";
 
 const PASS_RATE_HELP =
@@ -31,8 +31,7 @@ export function PassRateTrend({
                     points={points}
                     rows={trendRows(points)}
                     names={trendSeries(points)}
-                    picked={picked}
-                    recent={recent}
+                    shown={shownSeries(trendSeries(points), picked, recent)}
                     format={percentText}
                     domain={[0, 100]}
                     wholeNumbers
