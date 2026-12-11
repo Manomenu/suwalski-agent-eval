@@ -10,6 +10,8 @@ public sealed record RunMetric
 
     public required MetricUnit Unit { get; init; }
 
+    public required MetricBetter Better { get; init; }
+
     public required MetricSource Source { get; init; }
 
     public required IReadOnlyList<double> Values { get; init; }

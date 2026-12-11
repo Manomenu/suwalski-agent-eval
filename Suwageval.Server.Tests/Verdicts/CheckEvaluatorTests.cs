@@ -847,6 +847,7 @@ public sealed class CheckEvaluatorTests
             Event = "reply.sent",
             Value = "latencyMs",
             Unit = MetricUnit.Ms,
+            Better = MetricBetter.Lower,
         },
     ];
 

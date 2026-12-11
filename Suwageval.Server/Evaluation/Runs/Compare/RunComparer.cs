@@ -32,7 +32,10 @@ internal static class RunComparer
                             PassRate = PassRate(results.Scenarios),
                             MedianMs = results.MedianMs,
                             P95Ms = results.P95Ms,
-                            Metrics = RunMetrics.Points(results.Metrics),
+                            Metrics =
+                                column == baselineColumn
+                                    ? RunMetrics.Points(results.Metrics)
+                                    : RunMetrics.Against(RunMetrics.Points(results.Metrics), RunMetrics.Points(baseline.Metrics)),
                             MedianChange = column == baselineColumn ? null : TimeChangeOf(results.MedianMs, baseline.MedianMs),
                             P95Change = column == baselineColumn ? null : TimeChangeOf(results.P95Ms, baseline.P95Ms),
                         };

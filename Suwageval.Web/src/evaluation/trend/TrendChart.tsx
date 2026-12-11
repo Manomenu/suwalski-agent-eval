@@ -1,7 +1,7 @@
 import { Paper } from "@maniumek/suwfrontkit";
 
 import { changeMarks } from "../../charts/chartStyle";
-import { LineTrend } from "../../charts/LineTrend";
+import { LineTrend, type ChartBound } from "../../charts/LineTrend";
 
 import {
     ALL_SERIES,
@@ -31,6 +31,9 @@ export function TrendChart({
     shown,
     format,
     domain,
+    ticks,
+    bounds,
+    dashed = [],
     wholeNumbers = false,
 }: {
     points: RunPassRates[];
@@ -39,6 +42,9 @@ export function TrendChart({
     shown: string[];
     format: (value: number) => string;
     domain: [number, number | "auto"];
+    ticks?: number[];
+    bounds?: ChartBound[];
+    dashed?: string[];
     wholeNumbers?: boolean;
 }) {
     const labelOf = new Map(rows.map((row) => [row[RUN_KEY], row[LABEL_KEY]]));
@@ -56,9 +62,12 @@ export function TrendChart({
                     name,
                     color: seriesColor(name, names),
                     strokeWidth: name === ALL_SERIES ? ALL_STROKE_WIDTH : TAG_STROKE_WIDTH,
+                    dashed: dashed.includes(name),
                 }))}
                 format={format}
                 domain={domain}
+                {...(ticks === undefined ? {} : { ticks })}
+                {...(bounds === undefined ? {} : { bounds })}
                 wholeNumbers={wholeNumbers}
                 onPointClick={(index) => {
                     const runId = rows[index]?.[RUN_KEY];

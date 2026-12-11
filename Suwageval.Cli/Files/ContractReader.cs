@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Suwageval.AgentSdk;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 
 namespace Suwageval.Cli.Files;
@@ -86,6 +87,10 @@ internal static partial class ContractReader
         if (message.Contains(nameof(MessageRole), StringComparison.Ordinal))
         {
             return (path, "role is user or assistant.");
+        }
+        if (message.Contains(nameof(MetricBetter), StringComparison.Ordinal))
+        {
+            return (path, "better is 'lower' or 'higher': say which direction of the number is an improvement.");
         }
         return (path, message);
     }

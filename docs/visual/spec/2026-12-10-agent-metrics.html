@@ -434,7 +434,7 @@ ol.seq > li.bad { border-left-color: var(--bad); } ol.seq > li.ok { border-left-
 <!-- CONTENT START -->
 <header class="doc-head">
   <span class="doc-kind">Spec</span>
-  <h1>One run shows a voice agent's timing and faithfulness, and Suwageval knows nothing of voice</h1>
+  <h1>Comparing runs shows whether a change made an agent better, and Suwageval knows nothing of voice</h1>
   <div class="doc-meta"><span><b>Status:</b> <span class="status approved">approved</span></span><span>2026-12-10</span></div>
   <ul class="marks">
     <li class="mark">10 criteria</li>
@@ -445,7 +445,7 @@ ol.seq > li.bad { border-left-color: var(--bad); } ol.seq > li.ok { border-left-
 
 <section data-role="goal">
   <h2>Goal and what is fixed</h2>
-  <p><b>Goal:</b> after one run of an agent's scenarios you read the agent's own quality numbers per run, per scenario and per sample, next to its pass rates. Example: the voice agent's run says the bot answered the caller after a median 3.7 s (P90 4.0 s) over 214 answers, and scenario <code>evacuation-zone-b-no-car</code> missed its node's fixed warning in 2 of 3 samples.</p>
+  <p><b>Goal:</b> after a change of an agent you see whether its own quality numbers got better or worse, run against run and across its trend; one run shows them per scenario and per sample, next to its pass rates. Example: after a new instruction the voice agent's comparison says the bot's answer time fell from a median 3.7 s to 2.4 s, better, while corrections rose from 1 to 3, worse, and the run shows scenario <code>evacuation-zone-b-no-car</code> missed its node's fixed warning in 2 of 3 samples.</p>
   <p><b>Fixed by contract v1:</b> a check or a number rests only on what the agent reports, and the scenario file shows everything the agent was given.</p>
   <h3>Hard decisions</h3>
   <p>Your decisions; the rest of the page rests on them.</p>
@@ -558,7 +558,7 @@ checks:
   <h2>What we promise</h2>
   <h3>When you define a metric</h3>
   <ul class="checks">
-    <li><code>AC-agent-metrics-1</code> <b>A metric reads a number the agent already reports.</b> <code>validate</code> and a push accept a metric of <code>agent.yaml</code> with a description, naming a declared event type, an optional data subset and a property the event's <code>dataSchema</code> declares as a number, and refuse any other with its file and path.</li>
+    <li><code>AC-agent-metrics-1</code> <b>A metric reads a number the agent already reports.</b> <code>validate</code> and a push accept a metric of <code>agent.yaml</code> with a description and whether a lower or a higher value is better, naming a declared event type, an optional data subset and a property the event's <code>dataSchema</code> declares as a number, and refuse any other with its file and path.</li>
   </ul>
   <h3>When a run is done</h3>
   <ul class="checks">
@@ -566,7 +566,7 @@ checks:
     <li><code>AC-agent-metrics-8</code> <b>Each value shows at the reply it belongs to.</b> An open conversation shows every metric value beside the reply it was measured on, and the count metrics of the sample at its end.</li>
     <li><code>AC-agent-metrics-9</code> <b>Every metric and the failed metric checks explain themselves on request.</b> A metric gives its description from agent.yaml and how to read its figures; the failed metric checks say what such a check judges and how to read them.</li>
     <li><code>AC-agent-metrics-3</code> <b>A metric changed by a push applies to finished runs.</b> The numbers are read from the samples' stored events when shown, so every run shows the metrics of the last push.</li>
-    <li><code>AC-agent-metrics-4</code> <b>The agent's trend and the comparison of runs show each metric's median and P90 per run.</b> So a change of the agent that made a metric worse shows without opening the runs one by one.</li>
+    <li><code>AC-agent-metrics-4</code> <b>The comparison of runs says for each metric whether it got better or worse, and the trend shows where it is heading.</b> Against the baseline run each metric's median and P90 show their change, marked better or worse by the metric's direction or unchanged; the agent's trend draws each metric's median and P90 per run, both visible, beside the bounds of its metric checks.</li>
     <li><code>AC-agent-metrics-5</code> <b>The CLI prints the same numbers as the web.</b> <code>suwageval results</code> and <code>run --wait</code> print one line per metric with its count, median and P90.</li>
   </ul>
   <h3>When a number must stay within a bound</h3>

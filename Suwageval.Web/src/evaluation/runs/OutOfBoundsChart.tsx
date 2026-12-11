@@ -1,6 +1,7 @@
 import { metricText, type MetricUnit } from "../../format/metrics";
 import { AxisLine, BOUND_COLOR, DOT_DIAMETER, Dots, GREY, scaleOf, stackHeight, xOf } from "./MetricDots";
-import { statLabel, type Judgement } from "./metrics";
+import { statLabel } from "../../format/metricScale";
+import { type Judgement } from "./metrics";
 
 const WIDTH = 880;
 const LABEL_COLUMN = 180;

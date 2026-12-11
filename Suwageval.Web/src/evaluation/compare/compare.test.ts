@@ -13,7 +13,9 @@ import {
     WORSE_BACKGROUND,
     baselineOf,
     deltaText,
-    metricCell,
+    metricChangeMark,
+    metricChangeText,
+    metricPoint,
     metricNames,
     searchWithBaseline,
     timeDeltaText,
@@ -163,17 +165,38 @@ describe("referenceColumn", () => {
 });
 
 describe("the metrics of the compared runs", () => {
-    const answer = { name: "answer-time", unit: "ms" as const, count: 48, median: 2000, p90: 2600 };
-    const none = { name: "bot-pause", unit: "count" as const, count: 0 };
-    const turn = { name: "turn-time", unit: "ms" as const, count: 48, median: 7500, p90: 17000 };
+    const answer = {
+        name: "answer-time",
+        description: "d",
+        better: "lower" as const,
+        unit: "ms" as const,
+        count: 48,
+        median: 2000,
+        p90: 2600,
+    };
+    const none = { name: "bot-pause", description: "d", better: "lower" as const, unit: "count" as const, count: 0 };
+    const turn = {
+        name: "turn-time",
+        description: "d",
+        better: "lower" as const,
+        unit: "ms" as const,
+        count: 48,
+        median: 7500,
+        p90: 17000,
+    };
 
     it("lists the agent's metrics of every run once and leaves out the turn time, which has its own row", () => {
         expect(metricNames([{ metrics: [answer, turn] }, { metrics: [none, answer, turn] }])).toEqual(["answer-time", "bot-pause"]);
     });
 
-    it("shows a metric's median, P90 and count in a run's column, only the count when nothing was measured, and a dash for a run without it", () => {
-        expect(metricCell({ metrics: [answer] }, "answer-time")).toBe("median 2.0 s · P90 2.6 s · n 48");
-        expect(metricCell({ metrics: [none] }, "bot-pause")).toBe("n 0");
-        expect(metricCell({ metrics: [] }, "answer-time")).toBe("—");
+    it("finds a metric's point in a run, and writes its change with a sign, or as zero when unchanged", () => {
+        expect(metricPoint({ metrics: [answer] }, "answer-time")?.count).toBe(48);
+        expect(metricPoint({ metrics: [] }, "answer-time")).toBeUndefined();
+        expect(metricChangeText("ms", { delta: 200, trend: "Worse" })).toBe("+0.2 s");
+        expect(metricChangeText("ms", { delta: -1200, trend: "Better" })).toBe("-1.2 s");
+        expect(metricChangeText("count", { delta: -2, trend: "Worse" })).toBe("-2");
+        expect(metricChangeText("ms", { delta: 30, trend: "Same" })).toBe("±0 s");
+        expect([metricChangeMark({ delta: 5, trend: "Better" }), metricChangeMark({ delta: -5, trend: "Better" })]).toEqual(["▲", "▼"]);
+        expect(metricChangeMark({ delta: 3, trend: "Same" })).toBe("");
     });
 });

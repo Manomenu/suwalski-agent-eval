@@ -211,7 +211,7 @@ the spec above, "The agent contract"), these decisions are yours:
   `min`, `max` or `exactly`, and `where` for the turn (`where: { turn: last }`). Use it for "the agent answers in one
   message" instead of a pattern over `text`, which reads a turn's messages joined. A plain scenario's turn holds no user message; a simulation's opens with the simulated user's.
 - **Metrics and the `metric` check:** a number the agent already reports in an event is defined in `agent.yaml` under `metrics:`
-  (`name`, `description`, `event`, optional `data`, `value`, `unit: ms|count`); runs, the trend and comparisons show its count, median and p90.
+  (`name`, `description`, `event`, optional `data`, `value`, `unit: ms|count`, `better: lower|higher`); runs, the trend and comparisons show its count, median and p90.
   `type: metric` with `metric`, `stat` (`median`, `p90`, `max`) and `min`/`max` holds it to a bound; a sample that measured nothing passes.
 - **`where.during: { event, data }`** limits any check that no model judges to what happened while an event's state held (each visit
   judged on its own, all must pass; a state that never held fails).

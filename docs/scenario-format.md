@@ -767,6 +767,7 @@ metrics:
     event: reply.sent
     value: latencyMs
     unit: ms
+    better: lower
 ```
 
 | Field | | |
@@ -777,6 +778,7 @@ metrics:
 | `data` | optional | a subset the event's data must contain, matched like an `event` check's `data` (`$pattern` allowed, `$judge` not); without it every event of the type counts |
 | `value` | required | the property of the event's data that holds the number; its `dataSchema` must declare it a `number` or an `integer` |
 | `unit` | required | `ms` (shown as seconds) or `count` |
+| `better` | required | `lower` or `higher`: which direction of the number is an improvement; the comparison of runs marks a change better or worse by it, and the trend says it under the chart |
 
 `validate` and `push` refuse a metric that breaks one of these, naming the file and the path (`metrics[0].value`). An event that
 matches but has no number at `value` measures nothing and is skipped.
@@ -784,7 +786,7 @@ matches but has no number at `value` measures nothing and is skipped.
 A run shows each metric with its count, median and 90th percentile (nearest rank, as turn time is) over all values of all its
 samples, and the spread of the values; a metric with no value has a count of 0 and no median. Turn time is shown the same way,
 as a metric of Suwageval's own. A sample shows each value at the item it was measured on. The agent's trend and the comparison of
-runs show each metric's median and 90th percentile per run, and `suwageval results`, `run --wait`, `trend` and `compare` print them.
+runs show each metric's median and 90th percentile per run (the comparison with its change against the baseline run, marked better, worse or unchanged), and `suwageval results`, `run --wait`, `trend` and `compare` print them.
 
 ### The `metric` check
 

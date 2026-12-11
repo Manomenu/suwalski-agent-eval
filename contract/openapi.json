@@ -4627,13 +4627,63 @@
           "assistant"
         ]
       },
+      "MetricBetter": {
+        "enum": [
+          "lower",
+          "higher"
+        ]
+      },
+      "MetricBound": {
+        "required": [
+          "stat"
+        ],
+        "type": "object",
+        "properties": {
+          "stat": {
+            "$ref": "#/components/schemas/MetricStat"
+          },
+          "min": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "max": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MetricChange": {
+        "required": [
+          "delta",
+          "trend"
+        ],
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "format": "double"
+          },
+          "trend": {
+            "$ref": "#/components/schemas/Trend"
+          }
+        },
+        "additionalProperties": false
+      },
       "MetricDefinition": {
         "required": [
           "name",
           "description",
           "event",
           "value",
-          "unit"
+          "unit",
+          "better"
         ],
         "type": "object",
         "properties": {
@@ -4661,6 +4711,9 @@
           },
           "unit": {
             "$ref": "#/components/schemas/MetricUnit"
+          },
+          "better": {
+            "$ref": "#/components/schemas/MetricBetter"
           }
         },
         "additionalProperties": false
@@ -4713,7 +4766,9 @@
       "MetricPoint": {
         "required": [
           "name",
+          "description",
           "unit",
+          "better",
           "count"
         ],
         "type": "object",
@@ -4721,8 +4776,14 @@
           "name": {
             "type": "string"
           },
+          "description": {
+            "type": "string"
+          },
           "unit": {
             "$ref": "#/components/schemas/MetricUnit"
+          },
+          "better": {
+            "$ref": "#/components/schemas/MetricBetter"
           },
           "count": {
             "type": "integer",
@@ -4741,6 +4802,32 @@
               "number"
             ],
             "format": "double"
+          },
+          "medianChange": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetricChange"
+              }
+            ]
+          },
+          "p90Change": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetricChange"
+              }
+            ]
+          },
+          "bounds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricBound"
+            }
           }
         },
         "additionalProperties": false
@@ -5554,6 +5641,7 @@
           "name",
           "description",
           "unit",
+          "better",
           "source",
           "values",
           "count"
@@ -5568,6 +5656,9 @@
           },
           "unit": {
             "$ref": "#/components/schemas/MetricUnit"
+          },
+          "better": {
+            "$ref": "#/components/schemas/MetricBetter"
           },
           "source": {
             "$ref": "#/components/schemas/MetricSource"

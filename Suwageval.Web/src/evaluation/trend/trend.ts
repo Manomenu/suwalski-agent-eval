@@ -1,7 +1,8 @@
 import { seriesColor as chartSeriesColor, type ChartChange } from "../../charts/chartStyle";
 import { TURN_TIME_METRIC, type MetricUnit } from "../../format/metrics";
 import { percentValue, seconds } from "../../format/numbers";
-import { type RunPassRates } from "./api";
+import { axisFor, boundLabel } from "../../format/metricScale";
+import { type MetricPoint, type RunPassRates } from "./api";
 
 export const ALL_SERIES = "All";
 
@@ -81,6 +82,8 @@ export function trendRows(points: RunPassRates[], measure: Measure = passRateMea
     });
 }
 
+const AXIS_HEADROOM = 1.05;
+
 export const METRIC_SERIES = ["Median", "P90"] as const;
 
 export function metricNames(points: readonly RunPassRates[]): string[] {
@@ -90,6 +93,40 @@ export function metricNames(points: readonly RunPassRates[]): string[] {
 
 export function metricUnit(points: readonly RunPassRates[], name: string): MetricUnit {
     return points.flatMap((point) => point.metrics ?? []).find((metric) => metric.name === name)?.unit ?? "ms";
+}
+
+export function metricPointOf(points: readonly RunPassRates[], name: string): MetricPoint | undefined {
+    return points
+        .flatMap((point) => point.metrics ?? [])
+        .filter((metric) => metric.name === name)
+        .at(-1);
+}
+
+export function metricBounds(points: readonly RunPassRates[], name: string): { value: number; label: string }[] {
+    const metric = metricPointOf(points, name);
+    if (metric === undefined) return [];
+    const shown = (value: number) => (metric.unit === "ms" ? value / 1000 : value);
+    return (metric.bounds ?? []).flatMap((bound) => [
+        ...(bound.max == null
+            ? []
+            : [{ value: shown(bound.max), label: boundLabel({ stat: bound.stat, min: null, max: bound.max }, metric.unit) }]),
+        ...(bound.min == null
+            ? []
+            : [{ value: shown(bound.min), label: boundLabel({ stat: bound.stat, min: bound.min, max: null }, metric.unit) }]),
+    ]);
+}
+
+export function metricAxis(points: readonly RunPassRates[], name: string): { max: number; ticks: number[] } {
+    const metric = metricPointOf(points, name);
+    const unit = metric?.unit ?? "ms";
+    const bounds = (metric?.bounds ?? []).flatMap((bound) => [bound.min, bound.max]);
+    const values = points.flatMap((point) =>
+        (point.metrics ?? []).filter((candidate) => candidate.name === name).flatMap((candidate) => [candidate.median, candidate.p90]),
+    );
+    const largest = Math.max(0, ...[...values, ...bounds].filter((value): value is number => value != null));
+    const divisor = unit === "ms" ? 1000 : 1;
+    const axis = axisFor(unit, largest * AXIS_HEADROOM);
+    return { max: axis.max / divisor, ticks: axis.ticks.map((tick) => tick.value / divisor) };
 }
 
 export function withMetric(points: RunPassRates[], name: string): RunPassRates[] {

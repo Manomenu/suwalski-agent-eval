@@ -1,5 +1,6 @@
 import { metricText, type MetricUnit } from "../../format/metrics";
-import { axisFor, stackDots, type Axis } from "./metrics";
+import { axisFor, type Axis } from "../../format/metricScale";
+import { stackDots } from "./metrics";
 
 export const DOT_DIAMETER = 9;
 const DOT_COLOR = "var(--ctp-blue)";

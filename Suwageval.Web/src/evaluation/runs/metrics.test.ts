@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckRunResult, RunMetric, SampleResult, ScenarioRunResult } from "./api";
-import { axisFor, boundLabel, buckets, bucketsCaption, checkLine, metricChecks, sampleChips, stackDots } from "./metrics";
+import { axisFor, boundLabel } from "../../format/metricScale";
+import { buckets, bucketsCaption, checkLine, metricChecks, sampleChips, stackDots } from "./metrics";
 
 describe("axisFor", () => {
     it("steps a seconds axis by half seconds up to four seconds and labels the last tick with the unit", () => {
@@ -51,6 +52,7 @@ describe("buckets", () => {
 const answerTime: RunMetric = {
     name: "answer-time",
     description: "d",
+    better: "lower",
     unit: "ms",
     source: "agent",
     values: [],

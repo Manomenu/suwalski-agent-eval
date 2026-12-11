@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Suwageval.AgentSdk;
 using Suwageval.AgentSdk.Conversations;
+using Suwageval.Contracts.Checks;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Agents;
+using Suwageval.Server.Evaluation.Checks;
 using Suwageval.Server.Evaluation.Scenarios;
 using Suwageval.Server.Problems;
 
@@ -23,6 +25,7 @@ internal static class TrendEndpoints
         string agent,
         AgentStore agents,
         ScenarioStore scenarios,
+        CheckStore checks,
         RunStore runs,
         TrendStore trend,
         CancellationToken cancellationToken
@@ -45,6 +48,18 @@ internal static class TrendEndpoints
             row => row.Output
         );
         var ranOf = (await trend.ListTrendScenariosAsync(shownIds, cancellationToken)).ToLookup(row => row.RunId);
+        var boundsOf = (await checks.ListAsync(found.Id, cancellationToken: cancellationToken))
+            .Select(StoredContent.Check)
+            .OfType<MetricCheck>()
+            .ToLookup(
+                check => check.Metric,
+                check => new MetricBound
+                {
+                    Stat = check.Stat,
+                    Min = check.Min,
+                    Max = check.Max,
+                }
+            );
         var points = new List<RunPassRates>();
         foreach (var (run, recheck) in picked)
         {
@@ -79,19 +94,37 @@ internal static class TrendEndpoints
                     PassRate = rates.PassRate,
                     MedianMs = rates.MedianMs,
                     P95Ms = rates.P95Ms,
-                    Metrics = RunMetrics.Points(
-                        RunMetrics.Figures(
-                            found.Metrics,
-                            outputsOf[shown.Id]
-                                .SelectMany(output =>
-                                    RunMetrics.SampleValues(
-                                        found.Metrics,
-                                        JsonSerializer.Deserialize<IReadOnlyList<ConversationItem>>(output, ContractJson.Options) ?? []
-                                    )
-                                ),
-                            [.. durationsOf[shown.Id].Select(row => row.DurationMs)]
-                        )
-                    ),
+                    Metrics =
+                    [
+                        .. RunMetrics
+                            .Points(
+                                RunMetrics.Figures(
+                                    found.Metrics,
+                                    outputsOf[shown.Id]
+                                        .SelectMany(output =>
+                                            RunMetrics.SampleValues(
+                                                found.Metrics,
+                                                JsonSerializer.Deserialize<IReadOnlyList<ConversationItem>>(output, ContractJson.Options)
+                                                    ?? []
+                                            )
+                                        ),
+                                    [.. durationsOf[shown.Id].Select(row => row.DurationMs)]
+                                )
+                            )
+                            .Select(point =>
+                                point with
+                                {
+                                    Bounds =
+                                    [
+                                        .. boundsOf[point.Name]
+                                            .Distinct()
+                                            .OrderBy(bound => bound.Stat)
+                                            .ThenBy(bound => bound.Min)
+                                            .ThenBy(bound => bound.Max),
+                                    ],
+                                }
+                            ),
+                    ],
                     Tags = rates.Tags,
                 }
             );

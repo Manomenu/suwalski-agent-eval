@@ -13,6 +13,9 @@ const call = (latencies: number[], corrections: number) => [
 const SLOW_CALL = call([1900, 2200, 2400, 3500], 2);
 const FAST_CALL = call([1800, 2000, 2100, 2500], 0);
 
+const QUICK_CALL = call([1000, 1100, 1200, 1400], 3);
+const QUICKER_CALL = call([900, 1000, 1100, 1300], 4);
+
 const BOUND_MS = 3000;
 
 const CONTEXT = {
@@ -29,6 +32,7 @@ const METRICS = [
         event: "reply.sent",
         value: "latencyMs",
         unit: "ms",
+        better: "lower",
     },
     {
         name: "corrections",
@@ -36,6 +40,7 @@ const METRICS = [
         event: "call.ended",
         value: "corrections",
         unit: "count",
+        better: "lower",
     },
     {
         name: "surge-warnings",
@@ -44,6 +49,7 @@ const METRICS = [
         data: { corrections: -1 },
         value: "corrections",
         unit: "count",
+        better: "lower",
     },
 ];
 
@@ -61,7 +67,7 @@ export interface VoiceRun {
 }
 
 export async function seedVoiceRun(request: APIRequestContext, label: string): Promise<VoiceRun> {
-    const server = await serveAgent({ label, context: CONTEXT, answers: [SLOW_CALL, FAST_CALL] });
+    const server = await serveAgent({ label, context: CONTEXT, answers: [SLOW_CALL, FAST_CALL, QUICK_CALL, QUICKER_CALL] });
     const agent = `${label}-${String(Date.now())}`;
     await createAgent(request, { name: agent, endpointUrl: server.endpointUrl, scenarios: [SCENARIO], checks: CHECKS, metrics: METRICS });
     return { agent, server, runId: await runToEnd(request, { agent }) };

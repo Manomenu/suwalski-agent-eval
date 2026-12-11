@@ -293,6 +293,50 @@ public sealed class RunComparerTests
         Assert.Equal(Contracts.Runs.Trend.Worse, RunComparer.TimeChangeOf(400 + RunComparer.TimeSameMs, 400)!.Trend);
     }
 
+    private static MetricPoint Point(Contracts.Agents.MetricBetter better, Contracts.Agents.MetricUnit unit, double median) =>
+        new()
+        {
+            Name = "m",
+            Description = "d",
+            Unit = unit,
+            Better = better,
+            Count = 1,
+            Median = median,
+            P90 = median,
+        };
+
+    [Theory]
+    [InlineData(Contracts.Agents.MetricBetter.Lower, 2600, 2400, Contracts.Runs.Trend.Worse)]
+    [InlineData(Contracts.Agents.MetricBetter.Lower, 1900, 2400, Contracts.Runs.Trend.Better)]
+    [InlineData(Contracts.Agents.MetricBetter.Higher, 2600, 2400, Contracts.Runs.Trend.Better)]
+    [InlineData(Contracts.Agents.MetricBetter.Higher, 1900, 2400, Contracts.Runs.Trend.Worse)]
+    [InlineData(Contracts.Agents.MetricBetter.Lower, 2430, 2400, Contracts.Runs.Trend.Same)]
+    public void A_metric_change_is_better_or_worse_by_the_metrics_direction_and_unchanged_under_the_shown_rounding(
+        Contracts.Agents.MetricBetter better,
+        double now,
+        double before,
+        Contracts.Runs.Trend expected
+    )
+    {
+        var compared = RunMetrics.Against(
+            [Point(better, Contracts.Agents.MetricUnit.Ms, now)],
+            [Point(better, Contracts.Agents.MetricUnit.Ms, before)]
+        );
+
+        Assert.Equal(new MetricChange(now - before, expected), Assert.Single(compared).MedianChange);
+    }
+
+    [Fact]
+    public void A_count_metric_is_unchanged_only_when_equal()
+    {
+        var compared = RunMetrics.Against(
+            [Point(Contracts.Agents.MetricBetter.Lower, Contracts.Agents.MetricUnit.Count, 2)],
+            [Point(Contracts.Agents.MetricBetter.Lower, Contracts.Agents.MetricUnit.Count, 2)]
+        );
+
+        Assert.Equal(Contracts.Runs.Trend.Same, Assert.Single(compared).MedianChange?.Trend);
+    }
+
     [Fact]
     public void A_turn_time_has_no_change_when_either_run_made_no_call()
     {

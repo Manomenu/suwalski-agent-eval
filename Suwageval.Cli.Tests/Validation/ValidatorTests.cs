@@ -55,6 +55,7 @@ public sealed class ValidatorTests
             event: reply.sent
             value: latencyMs
             unit: ms
+            better: lower
         """;
 
     private static ValidationResult ValidateMetrics(string agent, string scenario = TestAgent.Scenario) =>
@@ -67,7 +68,9 @@ public sealed class ValidatorTests
         var result = ValidateMetrics(MetricAgent);
 
         Assert.Empty(result.Problems);
-        Assert.Equal(MetricUnit.Ms, Assert.Single(result.Agent?.Definition.Metrics ?? []).Unit);
+        var metric = Assert.Single(result.Agent?.Definition.Metrics ?? []);
+        Assert.Equal(MetricUnit.Ms, metric.Unit);
+        Assert.Equal(MetricBetter.Lower, metric.Better);
     }
 
     [Theory]
@@ -76,6 +79,8 @@ public sealed class ValidatorTests
     [InlineData("value: latencyMs", "value: text", "metrics[0].value", "declares no number or integer property 'text'")]
     [InlineData("value: latencyMs", "value: absent", "metrics[0].value", "declares no number or integer property 'absent'")]
     [InlineData("unit: ms", "unit: seconds", "metrics[0].unit", "")]
+    [InlineData("\n    better: lower", "", "metrics[0]", "Missing required field: better")]
+    [InlineData("better: lower", "better: faster", "metrics[0].better", "better is 'lower' or 'higher'")]
     [InlineData("    description: How long a reply took.\n", "", "metrics[0]", "Missing required field: description")]
     [InlineData("name: answer-time", "name: Answer Time", "metrics[0].name", "kebab-case")]
     [InlineData("name: answer-time", "name: turn-time", "metrics[0].name", "Suwageval's own turn time")]
@@ -94,7 +99,7 @@ public sealed class ValidatorTests
         AssertProblem(
             ValidateMetrics(
                 MetricAgent
-                    + "\n  - name: answer-time\n    description: Again.\n    event: reply.sent\n    value: latencyMs\n    unit: ms\n"
+                    + "\n  - name: answer-time\n    description: Again.\n    event: reply.sent\n    value: latencyMs\n    unit: ms\n    better: lower\n"
             ),
             "metrics[1].name",
             "used twice"

@@ -325,6 +325,7 @@ public sealed class RunCommandTests
                     Name = "answer-time",
                     Description = "How long a reply took.",
                     Unit = Suwageval.Contracts.Agents.MetricUnit.Ms,
+                    Better = Suwageval.Contracts.Agents.MetricBetter.Lower,
                     Source = MetricSource.Agent,
                     Values = [1000, 2500, 9000],
                     Count = 3,

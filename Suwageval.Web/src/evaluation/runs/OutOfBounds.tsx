@@ -2,7 +2,8 @@ import { Badge, formatPercent, Paper } from "@maniumek/suwfrontkit";
 
 import { InfoPopover } from "../../help/InfoPopover";
 import type { RunMetric } from "./api";
-import { boundLabel, judgements, type MetricCheck } from "./metrics";
+import { boundLabel } from "../../format/metricScale";
+import { judgements, type MetricCheck } from "./metrics";
 import { OutOfBoundsChart } from "./OutOfBoundsChart";
 
 const JUDGES =

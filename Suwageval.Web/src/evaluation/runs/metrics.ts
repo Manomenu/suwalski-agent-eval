@@ -1,4 +1,5 @@
 import { metricText, type MetricUnit } from "../../format/metrics";
+import { boundLabel, statLabel } from "../../format/metricScale";
 import type { CheckRunResult, ConversationItem, MetricStat, RunMetric, SampleResult, ScenarioRunResult } from "./api";
 
 export interface MetricCheck {
@@ -20,10 +21,6 @@ export interface Judgement {
     values: readonly number[];
     statistic: number | null;
 }
-
-const STAT_LABELS: Record<MetricStat, string> = { median: "median", p90: "P90", max: "max" };
-
-export const statLabel = (stat: MetricStat): string => STAT_LABELS[stat];
 
 export function metricChecks(scenarios: readonly ScenarioRunResult[]): MetricCheck[] {
     return scenarios.flatMap((scenario) =>
@@ -64,13 +61,6 @@ export function judgements(check: CheckRunResult): Judgement[] {
     );
 }
 
-export function boundLabel(bound: { stat: MetricStat; min: number | null; max: number | null }, unit: MetricUnit): string {
-    const stat = statLabel(bound.stat);
-    const { min, max } = bound;
-    if (min !== null && max !== null) return `${metricText(unit, min)} ≤ ${stat} ≤ ${metricText(unit, max)}`;
-    return min !== null ? `${stat} ≥ ${metricText(unit, min)}` : `${stat} ≤ ${metricText(unit, max)}`;
-}
-
 export function checksOf(metric: string, checks: readonly MetricCheck[]): MetricCheck[] {
     return checks.filter((candidate) => candidate.metric === metric);
 }
@@ -91,34 +81,6 @@ export function checkLine(unit: MetricUnit, checks: readonly MetricCheck[]): Che
 
 export function boundValues(checks: readonly MetricCheck[]): number[] {
     return [...new Set(checks.flatMap((candidate) => [candidate.min, candidate.max]).filter((bound) => bound !== null))];
-}
-
-export interface Axis {
-    max: number;
-    ticks: { value: number; label: string }[];
-}
-
-const MAX_INTERVALS = 8;
-const STEP_BASES = [1, 2, 5];
-const FIRST_EXPONENT = -1;
-const LAST_EXPONENT = 8;
-
-function steps(unit: MetricUnit): number[] {
-    return Array.from({ length: LAST_EXPONENT - FIRST_EXPONENT + 1 }, (_, index) => FIRST_EXPONENT + index)
-        .flatMap((exponent) => STEP_BASES.map((base) => base * 10 ** exponent))
-        .filter((step) => unit === "ms" || step >= 1);
-}
-
-export function axisFor(unit: MetricUnit, largest: number): Axis {
-    const divisor = unit === "ms" ? 1000 : 1;
-    const top = largest / divisor;
-    const step = steps(unit).find((candidate) => Math.ceil(top / candidate - 1e-9) <= MAX_INTERVALS) ?? 1;
-    const intervals = Math.max(1, Math.ceil(top / step - 1e-9));
-    const ticks = Array.from({ length: intervals + 1 }, (_, index) => {
-        const label = String(Number((index * step).toFixed(1)));
-        return { value: index * step * divisor, label: index === intervals && unit === "ms" ? `${label} s` : label };
-    });
-    return { max: intervals * step * divisor, ticks };
 }
 
 export function stackDots(positions: readonly number[], diameter: number): number[] {

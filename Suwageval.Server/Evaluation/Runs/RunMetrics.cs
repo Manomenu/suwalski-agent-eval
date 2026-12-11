@@ -44,12 +44,13 @@ internal static class RunMetrics
         return
         [
             .. metrics.Select(metric =>
-                Figure(metric.Name, metric.Description, metric.Unit, MetricSource.Agent, [.. valuesOf[metric.Name]])
+                Figure(metric.Name, metric.Description, metric.Unit, metric.Better, MetricSource.Agent, [.. valuesOf[metric.Name]])
             ),
             Figure(
                 TurnTimeName,
                 TurnTimeDescription,
                 MetricUnit.Ms,
+                MetricBetter.Lower,
                 MetricSource.Suwageval,
                 [.. turnDurationsMs.Select(value => (double)value)]
             ),
@@ -61,19 +62,57 @@ internal static class RunMetrics
             .. figures.Select(figure => new MetricPoint
             {
                 Name = figure.Name,
+                Description = figure.Description,
                 Unit = figure.Unit,
+                Better = figure.Better,
                 Count = figure.Count,
                 Median = figure.Median,
                 P90 = figure.P90,
             }),
         ];
 
-    private static RunMetric Figure(string name, string description, MetricUnit unit, MetricSource source, List<double> values) =>
+    public static IReadOnlyList<MetricPoint> Against(IReadOnlyList<MetricPoint> points, IReadOnlyList<MetricPoint> baseline) =>
+        [
+            .. points.Select(point =>
+            {
+                var reference = baseline.FirstOrDefault(candidate => candidate.Name == point.Name);
+                return point with
+                {
+                    MedianChange = ChangeOf(point, point.Median, reference?.Median),
+                    P90Change = ChangeOf(point, point.P90, reference?.P90),
+                };
+            }),
+        ];
+
+    private static MetricChange? ChangeOf(MetricPoint point, double? value, double? baseline)
+    {
+        if (value is not { } now || baseline is not { } before)
+        {
+            return null;
+        }
+        var delta = now - before;
+        var shownStep = point.Unit == MetricUnit.Ms ? 100 : 0.01;
+        var trend =
+            Math.Abs(delta) < shownStep / 2 ? Contracts.Runs.Trend.Same
+            : (delta < 0) == (point.Better == MetricBetter.Lower) ? Contracts.Runs.Trend.Better
+            : Contracts.Runs.Trend.Worse;
+        return new MetricChange(delta, trend);
+    }
+
+    private static RunMetric Figure(
+        string name,
+        string description,
+        MetricUnit unit,
+        MetricBetter better,
+        MetricSource source,
+        List<double> values
+    ) =>
         new()
         {
             Name = name,
             Description = description,
             Unit = unit,
+            Better = better,
             Source = source,
             Values = values,
             Count = values.Count,

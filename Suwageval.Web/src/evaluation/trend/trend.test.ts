@@ -9,6 +9,8 @@ import {
     asTrendRow,
     hasRechecks,
     measuredSeries,
+    metricAxis,
+    metricBounds,
     metricNames,
     metricRows,
     withMetric,
@@ -213,8 +215,16 @@ describe("runChanges", () => {
 });
 
 describe("the metrics of the runs", () => {
-    const answer = (median: number | null, p90: number | null) => ({ name: "answer-time", unit: "ms" as const, count: 3, median, p90 });
-    const turn = { name: "turn-time", unit: "ms" as const, count: 3, median: 1000, p90: 2000 };
+    const answer = (median: number | null, p90: number | null) => ({
+        name: "answer-time",
+        description: "d",
+        better: "lower" as const,
+        unit: "ms" as const,
+        count: 3,
+        median,
+        p90,
+    });
+    const turn = { name: "turn-time", description: "d", better: "lower" as const, unit: "ms" as const, count: 3, median: 1000, p90: 2000 };
     const withMetrics = (id: string, metrics: NonNullable<RunPassRates["metrics"]>): RunPassRates => ({ ...point(id, 1, []), metrics });
 
     it("names the agent's metrics and leaves out the turn time, which has a chart of its own", () => {
@@ -226,6 +236,14 @@ describe("the metrics of the runs", () => {
         const measured = withMetric(runs, "answer-time");
         expect(measured.map((run) => run.runId)).toEqual(["a"]);
         expect(metricRows(measured, "answer-time").map((row) => [row["Median"], row["P90"]])).toEqual([[2, 2.6]]);
+    });
+
+    it("bounds the axis just above the larger of the data and the bounds, and labels each bound", () => {
+        const bounded = { ...answer(2400, 3600), bounds: [{ stat: "p90" as const, max: 3000 }] };
+        const runs = [withMetrics("a", [bounded]), withMetrics("b", [answer(2100, 4100)])];
+        expect(metricAxis(runs, "answer-time")).toEqual({ max: 5, ticks: [0, 1, 2, 3, 4, 5] });
+        expect(metricBounds([withMetrics("a", [bounded])], "answer-time")).toEqual([{ value: 3, label: "P90 ≤ 3.0 s" }]);
+        expect(metricBounds(runs, "other")).toEqual([]);
     });
 
     it("plots a sub-100 ms metric unrounded, not as zero", () => {

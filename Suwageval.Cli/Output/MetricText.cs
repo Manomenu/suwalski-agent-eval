@@ -30,6 +30,22 @@ internal static class MetricText
         string.Concat(
             points
                 .Where(point => point.Name != MetricRules.TurnTimeName)
-                .Select(point => $"  {point.Name} median {Figure(point.Unit, point.Median)} p90 {Figure(point.Unit, point.P90)}")
+                .Select(point =>
+                    $"  {point.Name} median {Figure(point.Unit, point.Median)}{Change(point.Unit, point.MedianChange)} p90 {Figure(point.Unit, point.P90)}{Change(point.Unit, point.P90Change)}"
+                )
         );
+
+    private static string Change(MetricUnit unit, MetricChange? change) =>
+        change is not { } value ? ""
+        : unit == MetricUnit.Ms ? string.Create(CultureInfo.InvariantCulture, $" {value.Delta / 1000:+0.0;-0.0;0.0}s {Word(value.Trend)}")
+        : string.Create(CultureInfo.InvariantCulture, $" {value.Delta:+0.##;-0.##;0} {Word(value.Trend)}");
+
+    private static string Word(Trend trend) =>
+        trend switch
+        {
+            Trend.Better => "better",
+            Trend.Worse => "worse",
+            Trend.Same => "unchanged",
+            _ => "",
+        };
 }

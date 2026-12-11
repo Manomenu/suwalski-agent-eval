@@ -17,4 +17,6 @@ public sealed record MetricDefinition
     public required string Value { get; init; }
 
     public required MetricUnit Unit { get; init; }
+
+    public required MetricBetter Better { get; init; }
 }

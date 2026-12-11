@@ -78,6 +78,7 @@ public sealed class AgentMetricsTests(TestDatabase database, ClassServer server)
             Event = "reply.sent",
             Value = value,
             Unit = MetricUnit.Ms,
+            Better = MetricBetter.Lower,
         };
 
     private static MetricDefinition NeverEmitted() =>
@@ -89,6 +90,7 @@ public sealed class AgentMetricsTests(TestDatabase database, ClassServer server)
             Data = Json("""{"latencyMs":-1}"""),
             Value = "latencyMs",
             Unit = MetricUnit.Count,
+            Better = MetricBetter.Lower,
         };
 
     private static MetricCheck Bound(string key, MetricStat stat, double max, CheckDuring? during = null, string metric = "answer-time") =>
@@ -271,6 +273,10 @@ public sealed class AgentMetricsTests(TestDatabase database, ClassServer server)
             var answer = point.Metrics.Single(metric => metric.Name == "answer-time");
             Assert.Equal((5, 3000, 5000), (answer.Count, answer.Median, answer.P90));
             Assert.Contains(point.Metrics, metric => metric.Name == "turn-time");
+            Assert.Equal(MetricBetter.Lower, answer.Better);
+            Assert.Equal("How long the agent took to send a reply.", answer.Description);
+            var bound = Assert.Single(answer.Bounds);
+            Assert.Equal((MetricStat.Max, 9000), (bound.Stat, bound.Max));
         }
         Assert.Equal(2, comparison.Runs.Count);
         foreach (var run in comparison.Runs)
@@ -278,6 +284,41 @@ public sealed class AgentMetricsTests(TestDatabase database, ClassServer server)
             var answer = run.Metrics.Single(metric => metric.Name == "answer-time");
             Assert.Equal((MetricUnit.Ms, 3000, 5000), (answer.Unit, answer.Median, answer.P90));
         }
+    }
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-4")]
+    public async Task The_trend_lists_each_distinct_bound_of_a_metric_once()
+    {
+        var (agent, fake) = await SeedAsync(
+            [AnswerTime()],
+            [Bound("p90-fast", MetricStat.P90, 3000), Bound("p90-fast-too", MetricStat.P90, 3000), Bound("max-fast", MetricStat.Max, 9000)]
+        );
+        await using var _ = fake;
+        await RunAsync(agent);
+
+        var trend = await GetAsync<IReadOnlyList<RunPassRates>>(Client(), $"/eval/agents/{agent.Name}/pass-rates");
+
+        var answer = Assert.Single(trend).Metrics.Single(metric => metric.Name == "answer-time");
+        Assert.Equal([(MetricStat.P90, 3000), (MetricStat.Max, 9000)], answer.Bounds.Select(bound => (bound.Stat, bound.Max ?? 0)));
+        Assert.Empty(Assert.Single(trend).Metrics.Single(metric => metric.Name == "turn-time").Bounds);
+    }
+
+    [Fact]
+    [Trait("criterion", "AC-agent-metrics-4")]
+    public async Task The_comparison_marks_a_metric_unchanged_against_the_baseline_and_gives_the_baseline_no_change()
+    {
+        var (agent, fake) = await SeedAsync([AnswerTime()], []);
+        await using var _ = fake;
+        var first = await RunAsync(agent);
+        var second = await RunAsync(agent);
+
+        var comparison = await GetAsync<RunComparison>(Client(), $"/eval/runs/compare?runs={first}&runs={second}&baseline={first}");
+
+        var runs = Assert.IsAssignableFrom<BaselineComparison>(comparison.Baseline).Runs;
+        Assert.Null(runs[0].Metrics.Single(metric => metric.Name == "answer-time").MedianChange);
+        var change = runs[1].Metrics.Single(metric => metric.Name == "answer-time").MedianChange;
+        Assert.Equal(new MetricChange(0, Contracts.Runs.Trend.Same), change);
     }
 
     [Fact]
