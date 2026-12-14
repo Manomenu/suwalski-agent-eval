@@ -3,7 +3,16 @@ import { useState } from "react";
 
 import { HeaderHelp } from "../../help/HeaderHelp";
 import { TrendChart } from "./TrendChart";
-import { CHANGE_MARKS_HELP, TREND_MIN_RUNS, trendRows, trendSeries, turnTimeMeasure, withTurnTimes, type TurnTimeStat } from "./trend";
+import {
+    CHANGE_MARKS_HELP,
+    shownSeries,
+    TREND_MIN_RUNS,
+    trendRows,
+    trendSeries,
+    turnTimeMeasure,
+    withTurnTimes,
+    type TurnTimeStat,
+} from "./trend";
 import { type RunPassRates } from "./api";
 
 const TURN_TIME_HELP =
@@ -42,8 +51,7 @@ export function TurnTimeTrend({
                     points={measured}
                     rows={trendRows(measured, turnTimeMeasure(stat))}
                     names={trendSeries(measured)}
-                    picked={picked}
-                    recent={recent}
+                    shown={shownSeries(trendSeries(measured), picked, recent)}
                     format={(value) => `${value.toFixed(1)} s`}
                     domain={[0, "auto"]}
                 />

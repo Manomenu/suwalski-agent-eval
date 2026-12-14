@@ -53,6 +53,22 @@ internal sealed class TrendStore(NpgsqlDataSource dataSource)
         return [.. rows];
     }
 
+    public async Task<IReadOnlyList<TrendOutputRow>> ListTrendOutputsAsync(
+        IReadOnlyCollection<Guid> runIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<TrendOutputRow>(
+            new CommandDefinition(
+                "SELECT run_id AS RunId, output::text AS Output FROM scenario_results WHERE run_id = ANY(@runIds) AND output IS NOT NULL",
+                new { runIds = runIds.ToArray() },
+                cancellationToken: cancellationToken
+            )
+        );
+        return [.. rows];
+    }
+
     public async Task<IReadOnlyList<TrendDurationRow>> ListTrendDurationsAsync(
         IReadOnlyCollection<Guid> runIds,
         CancellationToken cancellationToken = default

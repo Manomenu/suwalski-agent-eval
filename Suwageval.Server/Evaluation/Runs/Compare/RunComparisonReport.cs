@@ -34,6 +34,7 @@ internal static class RunComparisonReport
                     JudgeModel = RunComparer.JudgeModel(run.Results),
                     MedianMs = run.Results.MedianMs,
                     P95Ms = run.Results.P95Ms,
+                    Metrics = RunMetrics.Points(run.Results.Metrics),
                 }),
             ],
             Tags = RunComparer.TagRows(results, scenarios),

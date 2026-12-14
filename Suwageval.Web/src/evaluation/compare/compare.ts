@@ -1,5 +1,6 @@
 import { formatSeconds } from "@maniumek/suwfrontkit";
-import type { ComparedCheck, RateChange, TimeChange, Trend, VariantCell, VariantCheck } from "./api";
+import { TURN_TIME_METRIC, type MetricUnit } from "../../format/metrics";
+import type { ComparedCheck, MetricChange, MetricPoint, RateChange, TimeChange, Trend, VariantCell, VariantCheck, VariantRun } from "./api";
 
 const BASELINE_PARAM = "baseline";
 
@@ -116,3 +117,26 @@ export function referenceColumn({
     const index = baseline == null ? -1 : runs.findIndex((column) => column.run.id === baseline.runId);
     return Math.max(index, 0);
 }
+
+export function metricNames(runs: readonly Pick<VariantRun, "metrics">[]): string[] {
+    const names = runs.flatMap((run) => (run.metrics ?? []).map((metric) => metric.name));
+    return [...new Set(names)].filter((name) => name !== TURN_TIME_METRIC);
+}
+
+export function metricPoint(run: Pick<VariantRun, "metrics">, name: string): MetricPoint | undefined {
+    return run.metrics?.find((candidate) => candidate.name === name);
+}
+
+export function metricChangeText(unit: MetricUnit, change: MetricChange): string {
+    if (change.trend === "Same") return unit === "ms" ? "±0 s" : "±0";
+    const magnitude = Math.abs(change.delta);
+    const sign = change.delta < 0 ? "-" : "+";
+    return `${sign}${unit === "ms" ? formatSeconds(magnitude) : String(magnitude)}`;
+}
+
+export function metricChangeMark(change: MetricChange): string {
+    return change.trend === "Same" ? "" : change.delta < 0 ? "▼" : "▲";
+}
+
+export const METRIC_MARKS_HELP =
+    "In the columns after the baseline each figure shows its change against the baseline: green is better, red is worse, grey is unchanged at the precision shown. ▼ means the value fell, ▲ that it rose.";

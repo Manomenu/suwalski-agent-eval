@@ -5,7 +5,7 @@ import { OnPaper } from "../../print/OnPaper";
 import { CheckDefinitionButton } from "../checks/CheckDefinitionButton";
 import { ModelJudgedIcon } from "../../verdict/ModelJudgedIcon";
 import { UnstableCheckIcon } from "../checks/UnstableCheckIcon";
-import type { SampleResult, ScenarioRunResult } from "./api";
+import type { RunMetric, SampleResult, ScenarioRunResult } from "./api";
 import { ConversationView } from "./ConversationView";
 import { ScenarioDefinitionButton } from "./ScenarioDefinitionButton";
 import { CheckHistory } from "./CheckHistory";
@@ -15,6 +15,7 @@ import { StateBadge } from "./StateBadge";
 import { VerdictBadge } from "../../verdict/VerdictBadge";
 import { VerdictMessage } from "../../verdict/VerdictMessage";
 import { findUnstable, unstableTooltip } from "../unstable/stability";
+import { sampleChips } from "./metrics";
 import { checkAnchor, checkSummary, failedEvidenceKeys, notJudgedCount, sampleVerdict, samplesToOpen } from "./results";
 import { visibleChecks } from "./hidePassed";
 import { isSimulated, sampleTitle } from "./simulation";
@@ -47,7 +48,9 @@ export function ScenarioCard({
     versionId,
     unstable,
     hidePassed,
+    metrics,
 }: {
+    metrics: readonly RunMetric[];
     scenario: ScenarioRunResult;
     versionId: string;
     unstable: UnstableCheck[];
@@ -186,6 +189,7 @@ export function ScenarioCard({
                                         items={sample.output ?? []}
                                         highlight={failedEvidenceKeys(scenario, sample.sample)}
                                         simulated={isSimulated(sample)}
+                                        chips={sampleChips(scenario, sample, metrics)}
                                     />
                                 </div>
                             </details>

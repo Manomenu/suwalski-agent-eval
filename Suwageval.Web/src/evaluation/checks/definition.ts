@@ -53,6 +53,13 @@ function subject(definition: CheckDefinition): string {
             ];
             return ["message-count", ...parts.filter((part) => part != null)].join(" ");
         }
+        case "metric": {
+            const parts = [
+                definition.min == null ? null : `at least ${String(definition.min)}`,
+                definition.max == null ? null : `at most ${String(definition.max)}`,
+            ];
+            return ["metric", definition.metric, definition.stat, ...parts.filter((part) => part != null)].join(" ");
+        }
         case "judge":
             return "judge";
     }
@@ -67,6 +74,10 @@ function turnPart(turn: unknown): string | null {
     return null;
 }
 
+function duringPart(during: NonNullable<NonNullable<CheckDefinition["where"]>["during"]>): string {
+    return during.data == null ? `during ${during.event}` : `during ${during.event} ${JSON.stringify(during.data)}`;
+}
+
 export function definitionSummary(definition: CheckDefinition): string {
     const where = definition.where;
     const threshold = definition.passThreshold;
@@ -75,6 +86,7 @@ export function definitionSummary(definition: CheckDefinition): string {
         turnPart(where?.turn),
         where?.after == null ? null : `after ${where.after}`,
         where?.before == null ? null : `before ${where.before}`,
+        where?.during == null ? null : duringPart(where.during),
         threshold === undefined ? null : `threshold ${String(Math.round(threshold * 100))}%`,
         definition.samples == null ? null : `${String(definition.samples)} ${definition.samples === 1 ? "sample" : "samples"}`,
     ];

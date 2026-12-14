@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Suwageval.AgentSdk;
 using Suwageval.AgentSdk.Conversations;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 using Suwageval.Contracts.Runs;
 using Suwageval.Contracts.Scenarios;
@@ -51,7 +52,12 @@ internal static class RunReport
         };
     }
 
-    public static RunResults Results(RunRow run, IReadOnlyList<ScenarioResultRow> samples, IReadOnlyList<CheckResultRow> verdicts)
+    public static RunResults Results(
+        RunRow run,
+        IReadOnlyList<ScenarioResultRow> samples,
+        IReadOnlyList<CheckResultRow> verdicts,
+        IReadOnlyList<MetricDefinition> metrics
+    )
     {
         var sampleNumberOf = samples.ToDictionary(sample => sample.Id, sample => sample.Sample);
         var verdictsOf = verdicts.ToLookup(verdict => verdict.ScenarioResultId);
@@ -73,7 +79,7 @@ internal static class RunReport
                     Tags = Stored<string[]>(group.First().ScenarioTagsJson),
                     Revision = group.Max(sample => sample.ScenarioRevision),
                     DefinitionYaml = DefinitionYaml(latest),
-                    Samples = [.. group.OrderBy(sample => sample.Sample).Select(Sample)],
+                    Samples = [.. group.OrderBy(sample => sample.Sample).Select(row => Sample(row, metrics))],
                     Checks = [.. checks],
                     PassedFully = false,
                 };
@@ -87,7 +93,16 @@ internal static class RunReport
             Gate = run.Gate && run.State == RunStatus.Done ? GateOf(scenarioResults, summary.SkippedScenarios) : null,
         };
         var durations = TurnTimes.Durations(results.Scenarios);
-        return results with { MedianMs = TurnTimes.Median(durations), P95Ms = TurnTimes.P95(durations) };
+        return results with
+        {
+            MedianMs = TurnTimes.Median(durations),
+            P95Ms = TurnTimes.P95(durations),
+            Metrics = RunMetrics.Figures(
+                metrics,
+                results.Scenarios.SelectMany(scenario => scenario.Samples).SelectMany(sample => sample.Metrics),
+                durations
+            ),
+        };
     }
 
     private static ScenarioRunResult WithPassedFully(ScenarioRunResult scenario) =>
@@ -184,23 +199,28 @@ internal static class RunReport
                         NotJudged = row.NotJudged,
                         Evidence = Items(row.Evidence) ?? [],
                         Message = row.Message,
+                        Metric = row.Metric is null ? null : JsonSerializer.Deserialize<MetricJudgement>(row.Metric, ContractJson.Options),
                     }),
             ],
         };
     }
 
-    private static SampleResult Sample(ScenarioResultRow row) =>
-        new()
+    private static SampleResult Sample(ScenarioResultRow row, IReadOnlyList<MetricDefinition> metrics)
+    {
+        var output = row.Output is null ? null : Items(row.Output);
+        return new()
         {
+            Metrics = output is null ? [] : RunMetrics.SampleValues(metrics, output),
             Sample = row.Sample,
             Status = Enum.Parse<SampleStatus>(row.Status),
-            Output = row.Output is null ? null : Items(row.Output),
+            Output = output,
             Error = row.Error,
             DurationMs = row.DurationMs,
             TurnDurationsMs = row.TurnDurationsMs,
             EndedByUser = row.EndedByUser,
             Undeclared = JsonSerializer.Deserialize<IReadOnlyList<string>>(row.Undeclared, ContractJson.Options) ?? [],
         };
+    }
 
     private static IReadOnlyList<ConversationItem>? Items(string json) =>
         JsonSerializer.Deserialize<IReadOnlyList<ConversationItem>>(json, ContractJson.Options);

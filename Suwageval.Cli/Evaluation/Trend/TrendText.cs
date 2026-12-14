@@ -12,7 +12,7 @@ internal static class TrendText
         var tags = point.Tags.Count == 0 ? "" : "  tags: " + string.Join(", ", point.Tags.Select(tag => Rate(tag.Tag, tag.PassRate)));
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{point.RunId}  {point.CreatedAt:yyyy-MM-dd HH:mm}Z  version {point.VersionLabel ?? point.AgentVersionId.ToString()}  {point.PassRate * 100:0}% passed  median {TurnTime.Format(point.MedianMs)}  p95 {TurnTime.Format(point.P95Ms)}{tags}"
+            $"{point.RunId}  {point.CreatedAt:yyyy-MM-dd HH:mm}Z  version {point.VersionLabel ?? point.AgentVersionId.ToString()}  {point.PassRate * 100:0}% passed  median {TurnTime.Format(point.MedianMs)}  p95 {TurnTime.Format(point.P95Ms)}{MetricText.Inline(point.Metrics)}{tags}"
         );
     }
 

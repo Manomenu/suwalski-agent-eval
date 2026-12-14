@@ -24,5 +24,7 @@ public sealed record RunPassRates
 
     public double? P95Ms { get; init; }
 
+    public IReadOnlyList<MetricPoint> Metrics { get; init; } = [];
+
     public required IReadOnlyList<TagPassRate> Tags { get; init; }
 }

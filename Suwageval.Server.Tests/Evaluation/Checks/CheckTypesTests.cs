@@ -31,6 +31,14 @@ public sealed class CheckTypesTests
             ScenarioKey = "s",
             Event = "e",
         },
+        new MetricCheck
+        {
+            Key = "a",
+            ScenarioKey = "s",
+            Metric = "m",
+            Stat = MetricStat.Max,
+            Max = 1,
+        },
         new EventNotEmittedCheck
         {
             Key = "a",

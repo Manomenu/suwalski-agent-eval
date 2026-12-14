@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Suwageval.AgentSdk.Conversations;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
+using Suwageval.Contracts.Runs;
 
 namespace Suwageval.Server.Verdicts;
 
@@ -9,14 +11,75 @@ internal static class CheckEvaluator
 {
     private static readonly TimeSpan PatternTimeout = TimeSpan.FromSeconds(1);
 
-    public static CheckVerdict Evaluate(CheckInput check, Trace trace)
+    public static CheckVerdict Evaluate(CheckInput check, Trace trace, IReadOnlyList<MetricDefinition>? metrics = null)
     {
         ArgumentNullException.ThrowIfNull(check);
         if (UsesJudge(check))
         {
             throw new ArgumentException("A check with $judge matchers needs the model: it goes through ArgumentJudge.", nameof(check));
         }
-        var scope = CheckScope.Of(trace, check.Where);
+        if (check.Where?.During is null)
+        {
+            return Judge(check, CheckScope.Of(trace, check.Where), trace, metrics);
+        }
+        var spans = CheckScope.Spans(trace, check.Where);
+        return spans.Count == 0
+            ? new CheckVerdict(
+                false,
+                [],
+                $"The state never held: {NeverHeld(check.Where.During)}{CheckScope.Of(trace, check.Where).Description}."
+            )
+            : Combine([.. spans.Select(span => Judge(check, span, trace, metrics))]);
+    }
+
+    private static string NeverHeld(CheckDuring during) =>
+        during.Data is { } data ? $"no event {during.Event} with data containing {data} happened" : $"no event {during.Event} happened";
+
+    private static CheckVerdict Combine(List<CheckVerdict> verdicts)
+    {
+        if (verdicts.Count == 1)
+        {
+            return verdicts[0];
+        }
+        var failed = verdicts.FindIndex(verdict => !verdict.Passed);
+        var deciding = failed >= 0 ? verdicts[failed] : Nearest(verdicts) ?? verdicts[0];
+        var message =
+            failed >= 0 ? $"Failed in span {failed + 1} of {verdicts.Count}: {deciding.Message}"
+            : verdicts.TrueForAll(verdict => verdict.Metric is { Values.Count: 0 }) ? deciding.Message
+            : $"Passed in each of the {verdicts.Count} spans.";
+        var judgement = deciding.Metric is { } own
+            ? own with
+            {
+                Values = [.. verdicts.SelectMany(verdict => verdict.Metric?.Values ?? [])],
+            }
+            : null;
+        return deciding with
+        {
+            Passed = failed < 0,
+            Evidence = [.. verdicts.SelectMany(verdict => verdict.Evidence)],
+            Message = message,
+            Metric = judgement,
+        };
+    }
+
+    private static CheckVerdict? Nearest(List<CheckVerdict> verdicts) =>
+        verdicts.Where(verdict => verdict.Metric?.Statistic is not null).MinBy(verdict => Margin(verdict.Metric));
+
+    private static double Margin(MetricJudgement? judgement)
+    {
+        if (judgement is null)
+        {
+            return double.PositiveInfinity;
+        }
+        var statistic = judgement.Statistic.GetValueOrDefault();
+        return Math.Min(
+            judgement.Max is { } max ? max - statistic : double.PositiveInfinity,
+            judgement.Min is { } min ? statistic - min : double.PositiveInfinity
+        );
+    }
+
+    private static CheckVerdict Judge(CheckInput check, CheckScope scope, Trace trace, IReadOnlyList<MetricDefinition>? metrics)
+    {
         return check switch
         {
             ToolCalledCheck called => ToolCalled(called, scope, trace),
@@ -26,6 +89,7 @@ internal static class CheckEvaluator
             CitedCheck cited => Cited(cited, scope),
             TextCheck text => Text(text, scope),
             MessageCountCheck count => MessageCount(count, scope),
+            MetricCheck metric => Metric(metric, scope, metrics),
             _ => throw new ArgumentException($"No evaluator for {check.GetType().Name}.", nameof(check)),
         };
     }
@@ -304,6 +368,62 @@ internal static class CheckEvaluator
             $"{count} {role}{noun}{scope.Description}, expected {string.Join(" and ", Bounds(check))}."
         );
     }
+
+    private static CheckVerdict Metric(MetricCheck check, CheckScope scope, IReadOnlyList<MetricDefinition>? metrics)
+    {
+        if (metrics?.FirstOrDefault(metric => metric.Name == check.Metric) is not { } definition)
+        {
+            var known = metrics is { Count: > 0 } ? string.Join(", ", metrics.Select(metric => metric.Name)) : "none";
+            return new CheckVerdict(
+                false,
+                [],
+                $"The agent defines no metric '{check.Metric}' in agent.yaml (its metrics: {known}): define it there, or fix the check's metric."
+            );
+        }
+        if (check.Where?.During is { } during && during.Event == definition.Event)
+        {
+            return new CheckVerdict(
+                false,
+                [],
+                $"The metric '{check.Metric}' is measured on event {definition.Event}, which is also the during event: events of the during type never fall inside a span, so nothing could be measured. Use another event in during."
+            );
+        }
+        var values = MetricValues.Of(definition, scope.Items);
+        var numbers = values.Select(value => value.Value).ToList();
+        var statistic = Quantiles.Of(check.Stat, numbers);
+        var judgement = new MetricJudgement
+        {
+            Unit = definition.Unit,
+            Stat = check.Stat,
+            Min = check.Min,
+            Max = check.Max,
+            Values = numbers,
+            Statistic = statistic,
+        };
+        if (statistic is not { } measured)
+        {
+            return new CheckVerdict(true, [], $"Nothing was measured: no {check.Metric} value{scope.Description}.", Metric: judgement);
+        }
+        var passed = (check.Min is not { } min || measured >= min) && (check.Max is not { } max || measured <= max);
+        var unit = definition.Unit == MetricUnit.Ms ? " ms" : "";
+        var bounds = string.Join(
+            " and ",
+            new[]
+            {
+                check.Min is { } atLeast ? $"at least {Number(atLeast)}{unit}" : null,
+                check.Max is { } atMost ? $"at most {Number(atMost)}{unit}" : null,
+            }.OfType<string>()
+        );
+        var stat = check.Stat.ToString().ToLowerInvariant();
+        return new CheckVerdict(
+            passed,
+            [.. values.Select(value => scope.Items[value.Index])],
+            $"The {stat} of {check.Metric} is {Number(measured)}{unit} over {numbers.Count} {(numbers.Count == 1 ? "value" : "values")}{scope.Description}, expected {bounds}.",
+            Metric: judgement
+        );
+    }
+
+    private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool IsMessageOf(ConversationItem item, MessageRole? role) =>
         item switch

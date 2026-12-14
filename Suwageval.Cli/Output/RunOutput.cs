@@ -48,6 +48,10 @@ internal static class RunOutput
                     ? RegressionText.Describe(results)
                     : RunVerdict.Line(results)
             );
+            foreach (var line in MetricText.Lines(results))
+            {
+                await output.WriteLineAsync(line);
+            }
             await output.WriteLineAsync(ServerAddress.RunPage(site, created.RunId).ToString());
         }
         return RunVerdict.ExitCode(results, strict);

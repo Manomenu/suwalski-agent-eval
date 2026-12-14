@@ -313,6 +313,34 @@ public sealed class RunCommandTests
     }
 
     [Fact]
+    [Trait("criterion", "AC-agent-metrics-5")]
+    public void Wait_prints_one_line_per_metric_of_the_agent()
+    {
+        var results = Results(RunStatus.Done) with
+        {
+            Metrics =
+            [
+                new RunMetric
+                {
+                    Name = "answer-time",
+                    Description = "How long a reply took.",
+                    Unit = Suwageval.Contracts.Agents.MetricUnit.Ms,
+                    Better = Suwageval.Contracts.Agents.MetricBetter.Lower,
+                    Source = MetricSource.Agent,
+                    Values = [1000, 2500, 9000],
+                    Count = 3,
+                    Median = 2500,
+                    P90 = 9000,
+                },
+            ],
+        };
+
+        var (_, output, _, _) = Run((request, _) => Server(request, Summary(RunStatus.Done), results), "--wait");
+
+        Assert.Contains("answer-time: 3 values, median 2.5s, p90 9.0s", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_regression_exits_1_and_is_printed_first()
     {
         var broken = Guid.Parse("8d2e1c3a-0000-0000-0000-000000000000");

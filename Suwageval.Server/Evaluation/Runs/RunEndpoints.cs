@@ -442,7 +442,8 @@ internal static class RunEndpoints
         }
         var samples = await runs.ListScenarioResultsAsync(id, cancellationToken);
         var verdicts = await runs.ListCheckResultsAsync(id, cancellationToken);
-        var results = RunReport.Results(run, samples, verdicts);
+        var agent = await agents.GetAsync(run.AgentId.ToString(), cancellationToken);
+        var results = RunReport.Results(run, samples, verdicts, agent?.Metrics ?? []);
         if (run.State != RunStatus.Done)
         {
             return Results.Ok(results);
@@ -452,7 +453,7 @@ internal static class RunEndpoints
         {
             return Results.Ok(results);
         }
-        var n = RegressionReport.HistoryOf((await agents.GetAsync(run.AgentId.ToString(), cancellationToken))?.Regression);
+        var n = RegressionReport.HistoryOf(agent?.Regression);
         var history = await runs.ListCheckHistoriesAsync(
             id,
             run.RecheckOf ?? id,

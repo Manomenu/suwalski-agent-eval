@@ -10,6 +10,7 @@ namespace Suwageval.Contracts.Checks;
 [JsonDerivedType(typeof(CitedCheck), "cited")]
 [JsonDerivedType(typeof(TextCheck), "text")]
 [JsonDerivedType(typeof(MessageCountCheck), "message-count")]
+[JsonDerivedType(typeof(MetricCheck), "metric")]
 [JsonDerivedType(typeof(JudgeCheck), "judge")]
 public abstract record CheckInput
 {

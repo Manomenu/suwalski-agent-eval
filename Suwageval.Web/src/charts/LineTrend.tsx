@@ -10,6 +10,12 @@ export interface ChartSeries {
     name: string;
     color: string;
     strokeWidth?: number;
+    dashed?: boolean;
+}
+
+export interface ChartBound {
+    value: number;
+    label: string;
 }
 
 const AXIS = { stroke: "var(--muted-foreground)", fontSize: 12 } as const;
@@ -20,6 +26,8 @@ export function LineTrend({
     dataKey,
     series,
     marks = [],
+    bounds = [],
+    ticks,
     format,
     domain,
     wholeNumbers = false,
@@ -31,6 +39,8 @@ export function LineTrend({
     dataKey: string;
     series: readonly ChartSeries[];
     marks?: readonly ChartMark[];
+    bounds?: readonly ChartBound[];
+    ticks?: number[];
     format: (value: number) => string;
     domain?: [number, number | "auto"];
     wholeNumbers?: boolean;
@@ -49,7 +59,13 @@ export function LineTrend({
                 >
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey={dataKey} {...AXIS} {...(xTickFormatter === undefined ? {} : { tickFormatter: xTickFormatter })} />
-                    <YAxis {...AXIS} {...(domain === undefined ? {} : { domain })} allowDecimals={!wholeNumbers} tickFormatter={format} />
+                    <YAxis
+                        {...AXIS}
+                        {...(domain === undefined ? {} : { domain })}
+                        {...(ticks === undefined ? {} : { ticks })}
+                        allowDecimals={!wholeNumbers}
+                        tickFormatter={format}
+                    />
                     <Tooltip
                         cursor={{ stroke: "var(--border)" }}
                         {...(tooltip === undefined
@@ -70,6 +86,15 @@ export function LineTrend({
                             label={{ value: mark.label, position: "insideTopLeft", fill: "var(--muted-foreground)", fontSize: 12 }}
                         />
                     ))}
+                    {bounds.map((bound) => (
+                        <ReferenceLine
+                            key={bound.label}
+                            y={bound.value}
+                            stroke="var(--ctp-red)"
+                            strokeDasharray="6 4"
+                            label={{ value: bound.label, position: "insideBottomLeft", fill: "var(--ctp-red)", fontSize: 12 }}
+                        />
+                    ))}
                     {series.map((line) => (
                         <Line
                             key={line.name}
@@ -77,6 +102,7 @@ export function LineTrend({
                             dataKey={line.name}
                             stroke={line.color}
                             strokeWidth={line.strokeWidth ?? DEFAULT_STROKE_WIDTH}
+                            {...(line.dashed === true ? { strokeDasharray: "6 4" } : {})}
                             dot={{ r: 3, fill: line.color }}
                             connectNulls
                             isAnimationActive={false}

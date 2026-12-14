@@ -8,6 +8,7 @@ export interface ServedAgent {
     model?: string;
     config?: string;
     reply?: string;
+    answers?: object[][];
     failing?: boolean;
     context?: object;
     tools?: object[];
@@ -22,6 +23,7 @@ export interface RunningAgent {
 const POLL_INTERVALS_MS = [100, 250, 500];
 
 export async function serveAgent(served: ServedAgent): Promise<RunningAgent> {
+    let calls = 0;
     const server: Server = createServer((request, response) => {
         if (request.url === "/suwageval/contract") {
             response.setHeader("content-type", "application/json");
@@ -48,7 +50,12 @@ export async function serveAgent(served: ServedAgent): Promise<RunningAgent> {
                 return;
             }
             response.setHeader("content-type", "application/json");
-            response.end(JSON.stringify({ items: [{ kind: "AssistantMessage", text: served.reply ?? "Hello there." }] }));
+            const answers = served.answers;
+            const items =
+                answers === undefined
+                    ? [{ kind: "AssistantMessage", text: served.reply ?? "Hello there." }]
+                    : (answers[calls++ % answers.length] ?? []);
+            response.end(JSON.stringify({ items }));
         });
     });
     await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
@@ -66,6 +73,7 @@ export interface AgentSetup {
     scenarios?: object[];
     checks?: object[];
     regression?: object;
+    metrics?: object[];
 }
 
 const GREETING = [{ kind: "UserMessage", text: "Hello" }];
@@ -73,8 +81,8 @@ const GREETING = [{ kind: "UserMessage", text: "Hello" }];
 const GREETS_SCENARIO = { key: "greets", samples: 1, conversation: GREETING };
 
 export async function createAgent(request: APIRequestContext, setup: AgentSetup): Promise<void> {
-    const { name, endpointUrl, regression } = setup;
-    expect((await request.post("/api/agents", { data: { name, endpointUrl, regression } })).ok()).toBe(true);
+    const { name, endpointUrl, regression, metrics } = setup;
+    expect((await request.post("/api/agents", { data: { name, endpointUrl, regression, metrics } })).ok()).toBe(true);
     const scenarios = setup.scenarios ?? [GREETS_SCENARIO];
     expect((await request.put(`/api/eval/agents/${name}/scenarios`, { data: { scenarios } })).ok()).toBe(true);
     if (setup.checks !== undefined) {

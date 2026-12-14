@@ -1,6 +1,8 @@
 import { seriesColor as chartSeriesColor, type ChartChange } from "../../charts/chartStyle";
+import { TURN_TIME_METRIC, type MetricUnit } from "../../format/metrics";
 import { percentValue, seconds } from "../../format/numbers";
-import { type RunPassRates } from "./api";
+import { axisFor, boundLabel } from "../../format/metricScale";
+import { type MetricPoint, type RunPassRates } from "./api";
 
 export const ALL_SERIES = "All";
 
@@ -52,27 +54,90 @@ export function trendSeries(points: RunPassRates[]): string[] {
 
 const limitedTo = (point: RunPassRates) => point.limitedToTags ?? [];
 
+function runRow(point: RunPassRates): TrendRow {
+    return {
+        [RUN_KEY]: point.runId,
+        [LABEL_KEY]: shortDate(point.createdAt),
+        [DETAILS_KEY]: [
+            limitedTo(point).length === 0 ? "all scenarios" : `tags ${limitedTo(point).join(", ")}`,
+            point.versionLabel?.trim() ? point.versionLabel : "no label",
+            point.modelNames.join(", "),
+        ]
+            .filter((part) => part !== "")
+            .join(" · "),
+        [RECHECK_KEY]: point.recheckedBy ?? null,
+    };
+}
+
 export function trendRows(points: RunPassRates[], measure: Measure = passRateMeasure): TrendRow[] {
     const series = trendSeries(points);
     return points.map((point) => {
-        const row: TrendRow = {
-            [RUN_KEY]: point.runId,
-            [LABEL_KEY]: shortDate(point.createdAt),
-            [DETAILS_KEY]: [
-                limitedTo(point).length === 0 ? "all scenarios" : `tags ${limitedTo(point).join(", ")}`,
-                point.versionLabel?.trim() ? point.versionLabel : "no label",
-                point.modelNames.join(", "),
-            ]
-                .filter((part) => part !== "")
-                .join(" · "),
-            [RECHECK_KEY]: point.recheckedBy ?? null,
-        };
+        const row = runRow(point);
         for (const name of series) {
             const reading: Reading | undefined =
                 name === ALL_SERIES ? (limitedTo(point).length === 0 ? point : undefined) : point.tags.find((tag) => tag.tag === name);
             row[name] = reading === undefined ? null : measure(reading);
         }
         return row;
+    });
+}
+
+const AXIS_HEADROOM = 1.05;
+
+export const METRIC_SERIES = ["Median", "P90"] as const;
+
+export function metricNames(points: readonly RunPassRates[]): string[] {
+    const names = points.flatMap((point) => (point.metrics ?? []).map((metric) => metric.name));
+    return [...new Set(names)].filter((name) => name !== TURN_TIME_METRIC);
+}
+
+export function metricUnit(points: readonly RunPassRates[], name: string): MetricUnit {
+    return points.flatMap((point) => point.metrics ?? []).find((metric) => metric.name === name)?.unit ?? "ms";
+}
+
+export function metricPointOf(points: readonly RunPassRates[], name: string): MetricPoint | undefined {
+    return points
+        .flatMap((point) => point.metrics ?? [])
+        .filter((metric) => metric.name === name)
+        .at(-1);
+}
+
+export function metricBounds(points: readonly RunPassRates[], name: string): { value: number; label: string }[] {
+    const metric = metricPointOf(points, name);
+    if (metric === undefined) return [];
+    const shown = (value: number) => (metric.unit === "ms" ? value / 1000 : value);
+    return (metric.bounds ?? []).flatMap((bound) => [
+        ...(bound.max == null
+            ? []
+            : [{ value: shown(bound.max), label: boundLabel({ stat: bound.stat, min: null, max: bound.max }, metric.unit) }]),
+        ...(bound.min == null
+            ? []
+            : [{ value: shown(bound.min), label: boundLabel({ stat: bound.stat, min: bound.min, max: null }, metric.unit) }]),
+    ]);
+}
+
+export function metricAxis(points: readonly RunPassRates[], name: string): { max: number; ticks: number[] } {
+    const metric = metricPointOf(points, name);
+    const unit = metric?.unit ?? "ms";
+    const bounds = (metric?.bounds ?? []).flatMap((bound) => [bound.min, bound.max]);
+    const values = points.flatMap((point) =>
+        (point.metrics ?? []).filter((candidate) => candidate.name === name).flatMap((candidate) => [candidate.median, candidate.p90]),
+    );
+    const largest = Math.max(0, ...[...values, ...bounds].filter((value): value is number => value != null));
+    const divisor = unit === "ms" ? 1000 : 1;
+    const axis = axisFor(unit, largest * AXIS_HEADROOM);
+    return { max: axis.max / divisor, ticks: axis.ticks.map((tick) => tick.value / divisor) };
+}
+
+export function withMetric(points: RunPassRates[], name: string): RunPassRates[] {
+    return points.filter((point) => (point.metrics ?? []).some((metric) => metric.name === name && metric.median != null));
+}
+
+export function metricRows(points: RunPassRates[], name: string): TrendRow[] {
+    return points.map((point) => {
+        const metric = (point.metrics ?? []).find((candidate) => candidate.name === name);
+        const shown = (value: number | null | undefined) => (value == null ? null : metric?.unit === "ms" ? value / 1000 : value);
+        return { ...runRow(point), Median: shown(metric?.median), P90: shown(metric?.p90) };
     });
 }
 

@@ -12,5 +12,6 @@ internal sealed record CheckResultRow(
     string Evidence,
     string Message,
     Guid CheckId,
-    string? JudgeModel
+    string? JudgeModel,
+    string? Metric = null
 );

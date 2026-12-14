@@ -164,3 +164,23 @@ describe("revisionNote", () => {
         expect(revisionNote(2, 3)).toBe("Changed since this run (rev 2 → 3)");
     });
 });
+
+describe("a metric check", () => {
+    it("names the metric, the statistic and the bounds, and the state it looks at", () => {
+        expect(definitionSummary({ type: "metric", key: "m", scenarioKey: "s", metric: "answer-time", stat: "p90", max: 3000 })).toBe(
+            "metric answer-time p90 at most 3000",
+        );
+        expect(
+            definitionSummary({
+                type: "metric",
+                key: "m",
+                scenarioKey: "s",
+                metric: "bot-pause",
+                stat: "median",
+                min: 1000,
+                max: 5000,
+                where: { during: { event: "step.entered", data: { step: "warn-surge" } } },
+            }),
+        ).toBe('metric bot-pause median at least 1000 at most 5000 · during step.entered {"step":"warn-surge"}');
+    });
+});

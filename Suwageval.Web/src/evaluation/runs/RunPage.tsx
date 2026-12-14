@@ -8,6 +8,9 @@ import { HeaderHelp } from "../../help/HeaderHelp";
 import { ChecksCount, SamplesCount } from "./RunCounts";
 import { RunNote } from "./note/RunNote";
 import { RecheckButton } from "./RecheckButton";
+import { OutOfBounds } from "./OutOfBounds";
+import { RunMetrics } from "./RunMetrics";
+import { metricChecks } from "./metrics";
 import { RegressionSection } from "./RegressionSection";
 import { RerunButton } from "./RerunButton";
 import { ScenarioCard } from "./ScenarioCard";
@@ -61,6 +64,8 @@ export function RunPage({ runId }: { runId: string }) {
     const scenarios = state.results.scenarios.filter((scenario) => keepsTags(scenario.tags, selectedTags));
     const checks = filtered ? scenariosChecksCounts(scenarios) : run;
     const samples = filtered ? scenariosSamplesCounts(scenarios) : run;
+    const metrics = state.results.metrics ?? [];
+    const bounded = metricChecks(scenarios);
     const turnTime = durationSummary(state.results, filtered ? "Turn time (all scenarios)" : "Turn time");
     return (
         <>
@@ -165,6 +170,8 @@ export function RunPage({ runId }: { runId: string }) {
                         <p>{run.error}</p>
                     </Alert>
                 )}
+                <RunMetrics metrics={metrics} checks={bounded} />
+                <OutOfBounds checks={bounded} metrics={metrics} hidePassed={hidePassed} />
                 <RegressionSection results={state.results} />
                 {scenarios.length === 0 && <p className="text-muted-foreground">No scenario has any of the selected tags.</p>}
                 {visibleScenarios(scenarios, hidePassed).map((scenario) => (
@@ -174,6 +181,7 @@ export function RunPage({ runId }: { runId: string }) {
                         versionId={run.agentVersionId}
                         unstable={unstable}
                         hidePassed={hidePassed}
+                        metrics={metrics}
                     />
                 ))}
             </div>

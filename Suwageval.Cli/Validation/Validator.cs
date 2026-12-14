@@ -3,6 +3,7 @@ using Suwageval.AgentSdk.Agents;
 using Suwageval.AgentSdk.Conversations;
 using Suwageval.Cli.Files;
 using Suwageval.Contracts;
+using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Checks;
 using Suwageval.Contracts.Monitoring;
 using Suwageval.Contracts.Samples;
@@ -68,7 +69,54 @@ internal static class Validator
             checkCount += loaded.Checks.Count;
             CheckScenario(loaded, contract, scenarioKeys, checkKeys, guardrailIds, problems);
         }
+        if (loadedAgent is not null)
+        {
+            CheckMetrics(loadedAgent, loadedScenarios, contract, problems);
+        }
         return new ValidationResult(problems, loadedScenarios.Count, checkCount) { Agent = loadedAgent, LoadedScenarios = loadedScenarios };
+    }
+
+    private static void CheckMetrics(LoadedAgent agent, List<LoadedScenario> scenarios, AgentContract? contract, List<Problem> problems)
+    {
+        if (contract is not null)
+        {
+            problems.AddRange(
+                MetricRules
+                    .ContractProblems(agent.Definition.Metrics, contract)
+                    .Select(problem => agent.Source.Problem(problem.Path, problem.Message))
+            );
+        }
+        var definitions = agent.Definition.Metrics ?? [];
+        var names = definitions.Select(metric => metric.Name).ToList();
+        foreach (var loaded in scenarios)
+        {
+            for (var i = 0; i < loaded.Checks.Count; i++)
+            {
+                if (
+                    loaded.Checks[i] is MetricCheck { Where.During: { } during } spanned
+                    && definitions.FirstOrDefault(definition => definition.Name == spanned.Metric) is { } measured
+                    && measured.Event == during.Event
+                )
+                {
+                    problems.Add(
+                        loaded.Source.Problem(
+                            $"checks[{i}].where.during.event",
+                            $"The metric '{spanned.Metric}' is measured on event {measured.Event}, which is also the during event: events of the during type never fall inside a span, so nothing could be measured. Use another event in during."
+                        )
+                    );
+                }
+                if (loaded.Checks[i] is MetricCheck metric && !names.Contains(metric.Metric))
+                {
+                    var known = names.Count == 0 ? "none" : string.Join(", ", names);
+                    problems.Add(
+                        loaded.Source.Problem(
+                            $"checks[{i}].metric",
+                            $"The agent defines no metric '{metric.Metric}' in agent.yaml (its metrics: {known}): define it under 'metrics:' or fix the name."
+                        )
+                    );
+                }
+            }
+        }
     }
 
     private static void CheckScenario(
@@ -215,6 +263,10 @@ internal static class Validator
             if (CheckRules.NamedEvent(check) is { } eventType)
             {
                 CheckEvent(source, $"{path}.event", eventType, contract, problems);
+            }
+            if (CheckRules.DuringEvent(check) is { } duringEvent)
+            {
+                CheckEvent(source, $"{path}.where.during.event", duringEvent, contract, problems);
             }
             foreach (var (anchorPath, name) in CheckRules.Anchors(check))
             {

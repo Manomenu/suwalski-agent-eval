@@ -49,6 +49,7 @@ internal static class AgentEndpoints
             agent.Samples != definition.Samples
             || agent.AcGuardrailRetryLimit != definition.AcGuardrailRetryLimit
             || !SameRegression(agent.Regression, definition.Regression)
+            || !SameMetrics(agent.Metrics, definition.Metrics ?? [])
             || !SameFeatures(agent.Features, features)
         )
         {
@@ -58,6 +59,7 @@ internal static class AgentEndpoints
                 definition.Regression,
                 features,
                 definition.AcGuardrailRetryLimit,
+                definition.Metrics,
                 cancellationToken
             );
         }
@@ -70,6 +72,9 @@ internal static class AgentEndpoints
         stored?.History == pushed?.History
         && (stored?.Branches is null) == (pushed?.Branches is null)
         && (stored?.Branches ?? []).SequenceEqual(pushed?.Branches ?? []);
+
+    private static bool SameMetrics(IReadOnlyList<MetricDefinition> stored, IReadOnlyList<MetricDefinition> pushed) =>
+        JsonSerializer.Serialize(stored, ContractJson.Options) == JsonSerializer.Serialize(pushed, ContractJson.Options);
 
     private static bool SameFeatures(AgentFeatures stored, AgentFeatures pushed) =>
         JsonSerializer.Serialize(stored, ContractJson.Options) == JsonSerializer.Serialize(pushed, ContractJson.Options);
@@ -98,6 +103,7 @@ internal static class AgentEndpoints
                 Samples = row.Samples,
                 AcGuardrailRetryLimit = row.AcGuardrailRetryLimit,
                 Regression = row.Regression,
+                Metrics = row.Metrics.Count == 0 ? null : row.Metrics,
                 Features = row.Features,
             }
         );

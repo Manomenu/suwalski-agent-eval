@@ -192,6 +192,7 @@ internal sealed partial class RunExecutor(
         CancellationToken cancellationToken
     )
     {
+        var metrics = (await agents.GetAsync(run.AgentId.ToString(), cancellationToken))?.Metrics ?? [];
         var played = scenario.Content.Continuation.SimulatedUser is { } simulatedUser
             ? await SimulateAsync(run, scenario, sample, simulatedUser, cancellationToken)
             : await AnswerOnceAsync(run, scenario, sample, cancellationToken);
@@ -203,7 +204,16 @@ internal sealed partial class RunExecutor(
             foreach (var (row, input) in judged)
             {
                 results.Add(
-                    await CheckEvaluation.EvaluateAsync(judge, argumentJudge, row, input, scenario.Content, trace, cancellationToken)
+                    await CheckEvaluation.EvaluateAsync(
+                        judge,
+                        argumentJudge,
+                        row,
+                        input,
+                        scenario.Content,
+                        trace,
+                        metrics,
+                        cancellationToken
+                    )
                 );
             }
         }

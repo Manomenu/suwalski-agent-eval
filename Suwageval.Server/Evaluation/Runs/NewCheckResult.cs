@@ -7,5 +7,6 @@ internal sealed record NewCheckResult(
     string EvidenceJson,
     string Message,
     bool NotJudged = false,
-    string? JudgeModel = null
+    string? JudgeModel = null,
+    string? MetricJson = null
 );
