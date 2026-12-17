@@ -18,7 +18,6 @@ Agents commit and push only with [suwgit](https://github.com/Manomenu/suwgit) (`
 
 - When a change is finished and the gate is green, push it right away with `suwgit push`, not a bare `suwgit commit`.
 - Without suwgit on the machine, or the repository not registered, do not fall back to plain git: leave the change in the working tree and say so.
-- No agent deletes a branch, merged or not: that stays the owner's.
 - CI publishes images only from `master`.
 - `Suwageval.AgentSdk` is released through CI with `just agent-publish <version>`: a version on nuget.org cannot be deleted, only unlisted ([docs/release.md](docs/release.md)).
 

@@ -43,7 +43,7 @@ Files at the root: `suwgate.yml` (the gate: profiles, the steps it adds, the exc
 The gate is [suwgate](https://github.com/Manomenu/suwgate): `suwgate check` runs the steps of the profiles `web`, `dotnet` and `database` and its repository guards, configured in `suwgate.yml`; the .NET guards come from the NuGet packages Suwgate.Architecture and Suwgate.Database, called from `Suwageval.Gate`. What every repository checks lives there, not here: this repository keeps only its configuration and the guards suwgate does not have.
 
 - Belongs in the gate: anything that decides whether a change passes. A tool for everyday work stays in `scripts/`, even when the gate calls it.
-- The edit hook (`suwgate hook guard-edit`) refuses an agent's edit of the gate files: `suwgate.yml`, `layers.json`, the tool configs, the workflows, `Suwageval.Gate/`. The owner lifts it for one session with `ALLOW_GATE_EDIT=1 claude`.
+- A change of the gate files (`suwgate.yml`, `layers.json`, the tool configs, the workflows, `Suwageval.Gate/`) is a pull request of its own, without product code: the `gate-changes` guard refuses a branch with both.
 - An exception in `suwgate.yml` lets one target through one guard, always with its reason; one that no longer matches fails the gate.
 
 ## What the gate forbids
