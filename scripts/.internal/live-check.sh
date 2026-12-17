@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 if [[ -f .env ]]; then
   set -a
-  # shellcheck disable=SC1091
+  # shellcheck source=/dev/null
   . ./.env
   set +a
 fi
