@@ -42,12 +42,11 @@ Agents commit and push only with [suwgit](https://github.com/Manomenu/suwgit) (`
 - A new feature brings its checks along: go through the list in [docs/development.md](docs/development.md) or say in the change why one does not apply.
 - Anything the web can do, the CLI can do, and the plugin knows it: the same change adds the command, its line in the plugin's reference skill and its row in [docs/front-doors.md](docs/front-doors.md).
 - A new service or setting reaches `compose.yaml` and the chart in the same change, and all three ways to run keep working ([docs/deployment.md](docs/deployment.md)).
-- A new C# project or folder gets its place in `layers.json` (a gate file: give the owner the line); split a growing feature in a change of its own, moves only.
+- Split a growing feature in a change of its own, moves only.
 - Think before coding: state assumptions, name the readings of an unclear request instead of picking one silently, say when a simpler way exists.
 - Surgical changes: every changed line traces to the task; mention other dead code instead of deleting it.
 - Goal-driven: turn a task into a check that proves it (a failing test first for a bug) and loop until it passes.
 - Larger, well-defined work (clear goal, known files, a check that says done) goes to a subagent on a cheaper model; design decisions and the review stay with the main agent.
-- The null-forgiving `!` is allowed in tests.
 
 ## Specs
 
