@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace Suwageval.Server.Monitoring.Checking;
 
-internal sealed class CheckingStore(NpgsqlDataSource dataSource)
+internal sealed class CheckingStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     internal sealed record CheckToRun(Guid Id, int Revision, string Content);
 
@@ -132,8 +132,8 @@ internal sealed class CheckingStore(NpgsqlDataSource dataSource)
         }
         await connection.ExecuteAsync(
             new CommandDefinition(
-                "UPDATE monitoring_conversations SET checked_at = now() WHERE id = @conversationId",
-                new { conversationId },
+                "UPDATE monitoring_conversations SET checked_at = @now WHERE id = @conversationId",
+                new { conversationId, now = time.GetUtcNow() },
                 transaction,
                 cancellationToken: cancellationToken
             )

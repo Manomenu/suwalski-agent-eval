@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Suwbackkit.Postgres;
 using Suwbackkit.Testing;
@@ -13,6 +14,9 @@ public sealed class TestDatabase : IAsyncLifetime
 
     public static readonly string ConnectionString = Environment.GetEnvironmentVariable("TEST_CONNECTION_STRING")
         ?? MainCheckoutConnectionString;
+
+    internal static FakeTimeProvider Clock { get; } =
+        new(new DateTimeOffset(2026, 10, 24, 12, 0, 0, TimeSpan.Zero)) { AutoAdvanceAmount = TimeSpan.FromMilliseconds(1) };
 
     private string? unavailable;
     private NpgsqlDataSource? dataSource;

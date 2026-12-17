@@ -7,7 +7,7 @@ using Suwageval.Server.Database;
 
 namespace Suwageval.Server.Agents;
 
-internal sealed class AgentStore(NpgsqlDataSource dataSource)
+internal sealed class AgentStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const string AgentColumns =
         "id, name, endpoint_url AS EndpointUrl, created_at AS CreatedAt, to_json(regression_branches)::text AS RegressionBranches, regression_history AS RegressionHistory, samples, evaluation, monitoring::text AS Monitoring, ac_guardrail_retry_limit AS AcGuardrailRetryLimit, metrics::text AS MetricsJson";
@@ -20,8 +20,13 @@ internal sealed class AgentStore(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var created = await connection.QuerySingleOrDefaultAsync<AgentRow>(
             new CommandDefinition(
-                $"INSERT INTO agents (name, endpoint_url) VALUES (@name, @endpointUrl) ON CONFLICT (name) DO NOTHING RETURNING {AgentColumns}",
-                new { name, endpointUrl },
+                $"INSERT INTO agents (name, endpoint_url, created_at) VALUES (@name, @endpointUrl, @now) ON CONFLICT (name) DO NOTHING RETURNING {AgentColumns}",
+                new
+                {
+                    name,
+                    endpointUrl,
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );
@@ -135,8 +140,8 @@ internal sealed class AgentStore(NpgsqlDataSource dataSource)
         var created = await connection.QuerySingleOrDefaultAsync<AgentVersionRow>(
             new CommandDefinition(
                 $"""
-                INSERT INTO agent_versions (agent_id, content, content_hash, label)
-                VALUES (@agentId, @contentJson::jsonb, @hash, @label)
+                INSERT INTO agent_versions (agent_id, content, content_hash, label, created_at)
+                VALUES (@agentId, @contentJson::jsonb, @hash, @label, @now)
                 ON CONFLICT (agent_id, content_hash) DO NOTHING
                 RETURNING {VersionColumns}
                 """,
@@ -146,6 +151,7 @@ internal sealed class AgentStore(NpgsqlDataSource dataSource)
                     contentJson,
                     hash,
                     label,
+                    now = time.GetUtcNow(),
                 },
                 cancellationToken: cancellationToken
             )

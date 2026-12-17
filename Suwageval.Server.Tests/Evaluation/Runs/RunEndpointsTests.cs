@@ -239,7 +239,7 @@ public sealed class RunEndpointsTests(TestDatabase database, ClassServer server)
 
         Assert.Equal((HttpStatusCode.UnprocessableEntity, HttpStatusCode.UnprocessableEntity), (none.StatusCode, tagged.StatusCode));
         Assert.Contains("no scenario with an acGuardrail", await none.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
-        Assert.Empty(await new RunStore(database.DataSource).ListAsync(agent.Id, Cancellation));
+        Assert.Empty(await new RunStore(database.DataSource, TestDatabase.Clock).ListAsync(agent.Id, Cancellation));
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public sealed class RunEndpointsTests(TestDatabase database, ClassServer server)
         );
 
         var created = await StartAsync(client, new RunRequest { Agent = agent.Name, Gate = true });
-        var stored = await new RunStore(database.DataSource).GetAsync(created.RunId, Cancellation);
+        var stored = await new RunStore(database.DataSource, TestDatabase.Clock).GetAsync(created.RunId, Cancellation);
         var plan = await GetAsync<RecheckPlan>(client, $"/eval/runs/{created.RunId}/recheck");
 
         Assert.Equal(AcGuardrailRules.DefaultRetryLimit, stored?.GateRetryLimit);
@@ -597,7 +597,7 @@ public sealed class RunEndpointsTests(TestDatabase database, ClassServer server)
         await using var fake = await FakeAgent.AlwaysAsync(FakeAgent.RefundTurn);
         var client = Client();
         var agent = await NewAgentAsync(fake.Url.AbsoluteUri);
-        var store = new RunStore(database.DataSource);
+        var store = new RunStore(database.DataSource, TestDatabase.Clock);
         var smoke = await store.EnqueueAsync(agent.Id, agent.VersionId, ["smoke"], agent.EndpointUrl, cancellationToken: Cancellation);
         await store.EnqueueAsync(agent.Id, agent.VersionId, ["billing"], agent.EndpointUrl, cancellationToken: Cancellation);
         var everything = await store.EnqueueAsync(agent.Id, agent.VersionId, [], agent.EndpointUrl, cancellationToken: Cancellation);

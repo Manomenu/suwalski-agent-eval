@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.Server.Agents;
 using Suwageval.Server.Database;
 using Suwageval.Server.Evaluation.Scenarios;
@@ -9,13 +10,37 @@ public sealed class ScenarioStoreTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private ScenarioStore Store() => new(database.DataSource);
+    private ScenarioStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     private async Task<Guid> NewAgentAsync() =>
-        (await new AgentStore(database.DataSource).CreateAsync(AgentStoreTests.UniqueName(), "http://agent.test", Cancellation)).Agent.Id;
+        (
+            await new AgentStore(database.DataSource, TestDatabase.Clock).CreateAsync(
+                AgentStoreTests.UniqueName(),
+                "http://agent.test",
+                Cancellation
+            )
+        )
+            .Agent
+            .Id;
 
     private static ScenarioItem Item(string key, string content = """{"conversation":[]}""", params string[] tags) =>
         new(key, tags, content);
+
+    [Fact]
+    public async Task A_scenario_lifetime_takes_its_created_and_deleted_times_from_the_injected_clock()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        var store = new ScenarioStore(database.DataSource, clock);
+        var agent = await NewAgentAsync();
+        var created = clock.GetUtcNow().UtcDateTime;
+
+        await store.UpsertAsync(agent, [Item("a")], Cancellation);
+        clock.Advance(TimeSpan.FromHours(1));
+        await store.DeleteAsync(agent, "a", Cancellation);
+
+        var lifetime = Assert.Single(await store.ListLifetimesAsync(agent, Cancellation));
+        Assert.Equal((created, created.AddHours(1)), (lifetime.CreatedAt.ToUniversalTime(), lifetime.DeletedAt?.ToUniversalTime()));
+    }
 
     [Fact]
     public async Task Upsert_creates_then_leaves_identical_content_unchanged()

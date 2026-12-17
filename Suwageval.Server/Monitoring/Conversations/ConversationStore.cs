@@ -6,7 +6,7 @@ using Suwageval.AgentSdk.Monitoring;
 
 namespace Suwageval.Server.Monitoring.Conversations;
 
-internal sealed class ConversationStore(NpgsqlDataSource dataSource)
+internal sealed class ConversationStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const string ConversationSelect = """
         SELECT c.id, a.name AS AgentName, c.environment, c.conversation_key AS ConversationKey, c.agent_version_id AS AgentVersionId,
@@ -56,8 +56,8 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
                 new CommandDefinition(
                     """
                     INSERT INTO monitoring_conversations
-                        (agent_id, environment, conversation_key, agent_version_id, data_version, started_at, last_turn_at, turns)
-                    VALUES (@agentId, @environment, @conversationKey, @versionId, @dataVersion, @at, @at, 1)
+                        (agent_id, environment, conversation_key, agent_version_id, data_version, started_at, last_turn_at, turns, received_at)
+                    VALUES (@agentId, @environment, @conversationKey, @versionId, @dataVersion, @at, @at, 1, @now)
                     ON CONFLICT (agent_id, environment, conversation_key) DO UPDATE SET
                         version_changed = monitoring_conversations.version_changed
                                           OR monitoring_conversations.agent_version_id <> EXCLUDED.agent_version_id,
@@ -69,11 +69,12 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
                         turns = monitoring_conversations.turns + 1,
                         started_at = LEAST(monitoring_conversations.started_at, EXCLUDED.started_at),
                         last_turn_at = GREATEST(monitoring_conversations.last_turn_at, EXCLUDED.last_turn_at),
-                        received_at = now()
+                        received_at = @now
                     RETURNING id
                     """,
                     new
                     {
+                        now = time.GetUtcNow(),
                         agentId,
                         environment,
                         conversationKey = turn.ConversationId,
@@ -96,8 +97,8 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
             await connection.ExecuteAsync(
                 new CommandDefinition(
                     """
-                    INSERT INTO monitoring_turns (id, conversation_id, agent_version_id, data_version, at, items)
-                    VALUES (@id, @conversationId, @versionId, @dataVersion, @at, @items::jsonb)
+                    INSERT INTO monitoring_turns (id, conversation_id, agent_version_id, data_version, at, items, received_at)
+                    VALUES (@id, @conversationId, @versionId, @dataVersion, @at, @items::jsonb, @now)
                     """,
                     new
                     {
@@ -107,6 +108,7 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
                         dataVersion = turn.DataVersion,
                         at = turn.At,
                         items = JsonSerializer.Serialize(turn.Items, ContractJson.Options),
+                        now = time.GetUtcNow(),
                     },
                     transaction,
                     cancellationToken: cancellationToken
@@ -124,10 +126,15 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
         return await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                UPDATE monitoring_conversations SET state = 'Closed', closed_at = now()
+                UPDATE monitoring_conversations SET state = 'Closed', closed_at = @now
                 WHERE agent_id = @agentId AND state = 'Open' AND received_at < @idleSince
                 """,
-                new { agentId, idleSince },
+                new
+                {
+                    agentId,
+                    idleSince,
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );

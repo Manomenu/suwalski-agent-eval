@@ -4,7 +4,7 @@ using Suwageval.Server.Database;
 
 namespace Suwageval.Server.Evaluation.Scenarios;
 
-internal sealed class ScenarioStore(NpgsqlDataSource dataSource)
+internal sealed class ScenarioStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const string LatestRevision = """
         SELECT s.id, s.agent_id AS AgentId, s.key, s.tags, r.revision, r.content::text AS Content,
@@ -119,11 +119,16 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource)
             var deleted = await connection.QueryAsync<string>(
                 new CommandDefinition(
                     """
-                    UPDATE scenarios SET deleted_at = now()
+                    UPDATE scenarios SET deleted_at = @now
                     WHERE agent_id = @agentId AND deleted_at IS NULL AND NOT (key = ANY(@keys))
                     RETURNING key
                     """,
-                    new { agentId, keys = items.Select(item => item.Key).ToArray() },
+                    new
+                    {
+                        agentId,
+                        keys = items.Select(item => item.Key).ToArray(),
+                        now = time.GetUtcNow(),
+                    },
                     transaction,
                     cancellationToken: cancellationToken
                 )
@@ -206,8 +211,13 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var deleted = await connection.ExecuteAsync(
             new CommandDefinition(
-                "UPDATE scenarios SET deleted_at = now() WHERE agent_id = @agentId AND key = @key AND deleted_at IS NULL",
-                new { agentId, key },
+                "UPDATE scenarios SET deleted_at = @now WHERE agent_id = @agentId AND key = @key AND deleted_at IS NULL",
+                new
+                {
+                    agentId,
+                    key,
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );
@@ -265,7 +275,7 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource)
         return [.. rows];
     }
 
-    private static async Task AddRevisionAsync(
+    private async Task AddRevisionAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid scenarioId,
@@ -277,8 +287,8 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource)
         await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                INSERT INTO scenario_revisions (scenario_id, revision, content, content_hash)
-                VALUES (@scenarioId, @revision, @contentJson::jsonb, @hash)
+                INSERT INTO scenario_revisions (scenario_id, revision, content, content_hash, created_at)
+                VALUES (@scenarioId, @revision, @contentJson::jsonb, @hash, @now)
                 """,
                 new
                 {
@@ -286,6 +296,7 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource)
                     revision,
                     contentJson,
                     hash,
+                    now = time.GetUtcNow(),
                 },
                 transaction,
                 cancellationToken: cancellationToken

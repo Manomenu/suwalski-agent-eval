@@ -12,7 +12,7 @@ public sealed class UnstableStoreTests(TestDatabase database)
 
     private UnstableStore Unstable() => new(database.DataSource);
 
-    private RunStore Store() => new(database.DataSource);
+    private RunStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     private Task<SeededAgent> NewAgentAsync(double threshold = 1.0) =>
         SeededAgent.CreateAsync(
@@ -32,8 +32,10 @@ public sealed class UnstableStoreTests(TestDatabase database)
     )
     {
         var id = await store.EnqueueAsync(agent.Id, agent.VersionId, [], agent.EndpointUrl, recheckOf, cancellationToken: Cancellation);
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
-        var check = Assert.Single(await new CheckStore(database.DataSource).ListAsync(agent.Id, cancellationToken: Cancellation));
+        var scenario = await new ScenarioStore(database.DataSource, TestDatabase.Clock).GetAsync(agent.Id, "refund", Cancellation);
+        var check = Assert.Single(
+            await new CheckStore(database.DataSource, TestDatabase.Clock).ListAsync(agent.Id, cancellationToken: Cancellation)
+        );
         for (var i = 0; i < samplePassed.Length; i++)
         {
             await store.AddSampleAsync(

@@ -7,7 +7,7 @@ using Suwageval.Server.Database;
 
 namespace Suwageval.Server.Evaluation.Runs;
 
-internal sealed class RunStore(NpgsqlDataSource dataSource)
+internal sealed class RunStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const string RunSelect = """
         SELECT r.id, r.agent_id AS AgentId, a.name AS AgentName, r.agent_version_id AS AgentVersionId, to_jsonb(r.tags)::text AS TagsJson,
@@ -71,9 +71,9 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
             new CommandDefinition(
                 """
                 INSERT INTO runs (agent_id, agent_version_id, tags, endpoint_url, recheck_of, verdicts_from, origin, reference, compared_with, run_group, label, note,
-                                  data_version, data_description, gate_retry_limit)
+                                  data_version, data_description, gate_retry_limit, created_at)
                 VALUES (@agentId, @agentVersionId, @tags, @endpointUrl, @recheckOf, @verdictsFrom, @origin::jsonb, @reference, @comparedWith, @runGroup, @label, @note,
-                        @dataVersion, @dataDescription, @gateRetryLimit)
+                        @dataVersion, @dataDescription, @gateRetryLimit, @now)
                 RETURNING id
                 """,
                 new
@@ -93,6 +93,7 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
                     dataVersion,
                     dataDescription,
                     gateRetryLimit,
+                    now = time.GetUtcNow(),
                 },
                 transaction,
                 cancellationToken: cancellationToken
@@ -208,7 +209,7 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
             id = await connection.QuerySingleOrDefaultAsync<Guid?>(
                 new CommandDefinition(
                     """
-                    UPDATE runs SET status = 'Running', started_at = now()
+                    UPDATE runs SET status = 'Running', started_at = @now
                     WHERE id = (
                         SELECT id FROM runs
                         WHERE status = 'Queued' AND (@agentId::uuid IS NULL OR agent_id = @agentId)
@@ -218,7 +219,7 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
                     )
                     RETURNING id
                     """,
-                    new { agentId },
+                    new { agentId, now = time.GetUtcNow() },
                     cancellationToken: cancellationToken
                 )
             );
@@ -279,10 +280,10 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
                 UPDATE runs
                 SET cancel_requested = true,
                     status = CASE WHEN status = 'Queued' THEN 'Cancelled' ELSE status END,
-                    finished_at = CASE WHEN status = 'Queued' THEN now() ELSE finished_at END
+                    finished_at = CASE WHEN status = 'Queued' THEN @now ELSE finished_at END
                 WHERE id = @id AND status IN ('Queued', 'Running')
                 """,
-                new { id },
+                new { id, now = time.GetUtcNow() },
                 cancellationToken: cancellationToken
             )
         );
@@ -313,9 +314,10 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await connection.ExecuteAsync(
             new CommandDefinition(
-                "UPDATE runs SET status = @status, error = @error, finished_at = now() WHERE id = @id",
+                "UPDATE runs SET status = @status, error = @error, finished_at = @now WHERE id = @id",
                 new
                 {
+                    now = time.GetUtcNow(),
                     id,
                     status = status.ToString(),
                     error,
@@ -332,10 +334,15 @@ internal sealed class RunStore(NpgsqlDataSource dataSource)
             new CommandDefinition(
                 """
                 UPDATE runs
-                SET status = 'Interrupted', finished_at = now(), error = @error
+                SET status = 'Interrupted', finished_at = @now, error = @error
                 WHERE status = 'Running' AND (@agentId::uuid IS NULL OR agent_id = @agentId)
                 """,
-                new { agentId, error = InterruptedError },
+                new
+                {
+                    agentId,
+                    error = InterruptedError,
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );
