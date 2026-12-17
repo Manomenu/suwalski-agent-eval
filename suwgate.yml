@@ -36,8 +36,9 @@ settings:
     nullForgivingInTests: true
   docs-paths:
     ignore: [Suwageval.Web/node_modules/, setup.sh, secrets.json, .secrets/, .artifacts/nupkg, scripts/.internal/package.sh, suwageval/, monitoring-checks.yaml, refund-damaged-item.yaml]
+  gate-changes:
+    files: [Suwageval.Gate/**]
   hooks:
-    protected: [Suwageval.Gate/**]
     generated:
       - path: "**/openapi.d.ts"
         command: just api-types

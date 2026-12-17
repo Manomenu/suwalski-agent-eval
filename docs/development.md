@@ -52,7 +52,7 @@ A linked git worktree gets its own test and e2e databases and its own e2e ports,
 
 ## Claude Code hooks
 
-The committed Claude Code settings run the quick gate when Claude stops (`suwgate hook stop`) and block the stop while it fails, once per turn. The quick gate costs what the change since master costs: the .NET steps run only when a .NET file changed (and test only the projects of the guards), the web steps only for changed web code. A turn that left HEAD, the changes and the untracked files as they were at the last green run does not run it at all. `suwgate hook guard-edit` refuses edits to the gate (`suwgate.yml`, `layers.json`, the tool configs, `Suwageval.Gate/`), existing migrations, lockfiles, `openapi.d.ts` and `contract/openapi.json` with a message saying what to do; `ALLOW_GATE_EDIT=1 claude` lifts the gate's part for one session.
+The committed Claude Code settings run the quick gate when Claude stops (`suwgate hook stop`) and block the stop while it fails, once per turn. The quick gate costs what the change since master costs: the .NET steps run only when a .NET file changed (and test only the projects of the guards), the web steps only for changed web code. A turn that left HEAD, the changes and the untracked files as they were at the last green run does not run it at all. `suwgate hook guard-edit` refuses edits to existing migrations, lockfiles, `openapi.d.ts` and `contract/openapi.json` with a message saying what to do, and warns when an edit of the gate (`suwgate.yml`, `layers.json`, the tool configs, the workflows, `Suwageval.Gate/`) puts it on one branch with product code.
 
 ## Guardrails of acceptance criteria
 
