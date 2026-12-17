@@ -6,7 +6,9 @@
     "packageManager": "pnpm@12.21.0",
     "scripts": {
         "dev": "vite",
-        "build": "tsc --noEmit && vite build"
+        "build": "tsc --noEmit && vite build",
+        "record": "node record/record.ts record",
+        "screenshot": "node record/record.ts screenshot"
     },
     "dependencies": {
         "@maniumek/suwfrontkit": "0.16.0",

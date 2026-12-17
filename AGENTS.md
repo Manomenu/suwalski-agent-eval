@@ -27,6 +27,9 @@ Agents commit and push only with [suwgit](https://github.com/Manomenu/suwgit) (`
 - For people: recipes also live in a module of the whole repository beside `justfile` (`tmux-dev.just`, `secrets.just`).
 - For agents: a script in `scripts/.internal/`, or in `Suwageval.Gate/scripts/` when it checks quality; a recipe calls it. The gate is
   `suwgate` (`Suwageval.Web/node_modules/.bin/suwgate`), configured in `suwgate.yml`; `suwgate dev` runs the local database and server.
+- A video or a picture for a page the owner reads (a PR proof, a recap): `just record` and `just screenshot`, the project's own tools for the app
+  running locally (in `Suwageval.Web/record/`, beside the web app's Playwright, not in `scripts/.internal/`), built from blocks, one action on the page each; their `--help` lists the blocks and says how to add one. What they make
+  is not a test and proves nothing to the gate. Never record or shoot with a script of your own.
 - `suwgate step e2e -- --headed` after changing anything a user clicks; the full gate in CI also runs them, against a fresh database of their own.
 
 ## Rules

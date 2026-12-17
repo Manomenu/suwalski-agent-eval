@@ -1,5 +1,5 @@
 {
     "extends": "@maniumek/suwgate/tsconfig/node",
     "compilerOptions": { "jsx": "preserve" },
-    "include": ["vite.config.ts", "knip.config.ts", "e2e", "src/**/*.e2e.ts"]
+    "include": ["vite.config.ts", "knip.config.ts", "e2e", "record", "src/**/*.e2e.ts"]
 }
