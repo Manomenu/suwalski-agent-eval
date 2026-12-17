@@ -10,7 +10,7 @@ const BLOCKS: Blocks = {
     fill: { args: ["label", "text"], does: "", run },
     reload: { args: [], does: "", run },
 };
-const URL = "http://127.0.0.1:3230";
+const URL = "http://localhost:3230";
 
 test("blocks come out in the order given, each with its own arguments", () => {
     const plan = parse(["add-note", "--open", "/notes", "--fill", "New note", "buy milk", "--reload"], BLOCKS, URL);

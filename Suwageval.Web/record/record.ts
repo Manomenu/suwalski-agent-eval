@@ -6,7 +6,7 @@ import { chromium } from "@playwright/test";
 import { BLOCKS, GROUPS } from "./blocks/index.ts";
 import { Mistake, parse, type Plan, usage } from "./parse.ts";
 
-const DEFAULT_URL = "http://127.0.0.1:3230";
+const DEFAULT_URL = "http://localhost:3230";
 const SIZE = { width: 960, height: 600 };
 const BEAT_MS = 700;
 const STEP_TIMEOUT_MS = 5000;
@@ -18,7 +18,7 @@ const MODES = {
         video: true,
         makes: "Records an interaction with the app running locally as a video, for a page the owner reads (a PR proof, a recap).",
         thing: "recording",
-        example: 'just record open-agent --open / --click "my-agent" --see "my-agent" --shot after',
+        example: 'just record open-agent --open / --click "suwexag" --shot after',
         files: `  .artifacts/record/<name>.webm           the video, ${SIZE.width}x${SIZE.height}, one short beat between blocks
   .artifacts/record/<name>-<label>.png    one screenshot per --shot
   A click and a typed field get an orange ring, so the viewer sees where it happened.
