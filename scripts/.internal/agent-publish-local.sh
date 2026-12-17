@@ -21,7 +21,7 @@ version="$1"
 
 cd "$ROOT"
 if [[ -f .env ]]; then
-  # shellcheck disable=SC1091
+  # shellcheck source=/dev/null
   . ./.env
 fi
 
