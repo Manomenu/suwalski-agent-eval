@@ -176,7 +176,7 @@ internal sealed class CheckStore(NpgsqlDataSource dataSource, TimeProvider time)
         return deleted > 0;
     }
 
-    private static async Task AddRevisionAsync(
+    private async Task AddRevisionAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid checkId,
@@ -188,8 +188,8 @@ internal sealed class CheckStore(NpgsqlDataSource dataSource, TimeProvider time)
         await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                INSERT INTO check_revisions (check_id, revision, content, content_hash)
-                VALUES (@checkId, @revision, @contentJson::jsonb, @hash)
+                INSERT INTO check_revisions (check_id, revision, content, content_hash, created_at)
+                VALUES (@checkId, @revision, @contentJson::jsonb, @hash, @now)
                 """,
                 new
                 {
@@ -197,6 +197,7 @@ internal sealed class CheckStore(NpgsqlDataSource dataSource, TimeProvider time)
                     revision,
                     contentJson,
                     hash,
+                    now = time.GetUtcNow(),
                 },
                 transaction,
                 cancellationToken: cancellationToken

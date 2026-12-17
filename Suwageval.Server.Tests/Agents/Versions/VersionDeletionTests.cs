@@ -1,6 +1,5 @@
 using System.Net;
 using Dapper;
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.Contracts.Agents;
 using Suwageval.Server.Evaluation.Runs;
 using Suwageval.Server.Tests.Api;
@@ -97,7 +96,7 @@ public sealed class VersionDeletionTests(TestDatabase database, ClassServer clas
     public async Task A_version_with_a_queued_or_running_run_is_refused_with_409_and_kept(bool running)
     {
         var agent = await DeletionTests.SeedAsync(database);
-        var store = new RunStore(database.DataSource, new FakeTimeProvider());
+        var store = new RunStore(database.DataSource, TestDatabase.Clock);
         var run = await store.EnqueueAsync(agent.Id, agent.VersionId, [], agent.EndpointUrl, cancellationToken: Cancellation);
         if (running)
         {

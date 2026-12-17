@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk;
 using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Runs;
@@ -19,7 +18,7 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
+    private RunStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     [SuppressMessage(
         "Reliability",
@@ -88,9 +87,9 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
             runGroup: runGroup,
             cancellationToken: Cancellation
         );
-        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var scenario = await new ScenarioStore(database.DataSource, TestDatabase.Clock).GetAsync(agent.Id, "refund", Cancellation);
         var check = Assert.Single(
-            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+            await new CheckStore(database.DataSource, TestDatabase.Clock).ListAsync(agent.Id, cancellationToken: Cancellation)
         );
         for (var i = 0; i < samplePassed.Length; i++)
         {
@@ -171,7 +170,7 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
         var agent = await NewAgentAsync();
         await PassAsync(agent, Reference());
         await PassAsync(agent, Reference());
-        await new CheckStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
+        await new CheckStore(database.DataSource, TestDatabase.Clock).UpsertAsync(
             agent.Id,
             [
                 new CheckItem(
@@ -291,7 +290,7 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
         await PassAsync(agent, Reference());
         var current = await FailAsync(agent, OnBranch("feature/x"));
         var before = (await ResultsAsync(current)).Regression!;
-        await new AgentStore(database.DataSource).SetSettingsAsync(
+        await new AgentStore(database.DataSource, TestDatabase.Clock).SetSettingsAsync(
             agent.Id,
             null,
             new RegressionSettings { History = 2 },

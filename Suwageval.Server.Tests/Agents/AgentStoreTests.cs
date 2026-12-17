@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.Server.Agents;
 using Suwageval.Server.Agents.Versions;
 using Suwageval.Server.Database;
@@ -9,7 +8,7 @@ public sealed class AgentStoreTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private AgentStore Store() => new(database.DataSource);
+    private AgentStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     internal static string UniqueName() => $"agent-{Guid.NewGuid():N}";
 
@@ -105,7 +104,7 @@ public sealed class AgentStoreTests(TestDatabase database)
         var first = await store.RegisterVersionAsync(agent.Id, """{"model":"m1"}""", null, cancellationToken: Cancellation);
         await store.RegisterVersionAsync(agent.Id, """{"model":"m2"}""", null, cancellationToken: Cancellation);
 
-        await new VersionStore(database.DataSource, new FakeTimeProvider()).ArchiveVersionsAsync(
+        await new VersionStore(database.DataSource, TestDatabase.Clock).ArchiveVersionsAsync(
             agent.Id,
             [first.Version.Id],
             archived: true,
@@ -121,7 +120,7 @@ public sealed class AgentStoreTests(TestDatabase database)
         var store = Store();
         var agent = (await store.CreateAsync(UniqueName(), "http://one.test", Cancellation)).Agent;
         var first = await store.RegisterVersionAsync(agent.Id, """{"model":"m1"}""", null, cancellationToken: Cancellation);
-        await new VersionStore(database.DataSource, new FakeTimeProvider()).ArchiveVersionsAsync(
+        await new VersionStore(database.DataSource, TestDatabase.Clock).ArchiveVersionsAsync(
             agent.Id,
             [first.Version.Id],
             archived: true,

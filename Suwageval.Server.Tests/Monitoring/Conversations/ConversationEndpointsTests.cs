@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk.Agents;
 using Suwageval.AgentSdk.Conversations;
 using Suwageval.AgentSdk.Monitoring;
@@ -133,7 +132,7 @@ public sealed class ConversationEndpointsTests(TestDatabase database, ClassServe
     public async Task The_versions_list_says_where_each_version_answered_and_which_answers_now()
     {
         var name = await MonitoredAgent();
-        var now = classServer.Time.GetUtcNow();
+        var now = TestDatabase.Clock.GetUtcNow();
         await Send(
             Batch(name, Contract(), withContract: true, Turn("old", "Long ago", now.AddDays(-40)), Turn("c-1", "Hi", now.AddHours(-2)))
         );
@@ -215,8 +214,8 @@ public sealed class ConversationEndpointsTests(TestDatabase database, ClassServe
     {
         var name = await MonitoredAgent(new MonitoringSettings { CloseAfter = "1m" });
         await Send(Batch(name, Contract(), withContract: true, Turn("c-4", "Hi", Noon)));
-        var store = new ConversationStore(database.DataSource, new FakeTimeProvider());
-        var agent = (await new AgentStore(database.DataSource).GetAsync(name, TestContext.Current.CancellationToken))!;
+        var store = new ConversationStore(database.DataSource, TestDatabase.Clock);
+        var agent = (await new AgentStore(database.DataSource, TestDatabase.Clock).GetAsync(name, TestContext.Current.CancellationToken))!;
 
         var notYet = await store.CloseIdleAsync(agent.Id, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
         var closed = await store.CloseIdleAsync(agent.Id, DateTimeOffset.MaxValue.AddYears(-1), TestContext.Current.CancellationToken);

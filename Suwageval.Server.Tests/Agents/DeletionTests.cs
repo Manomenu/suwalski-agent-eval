@@ -1,6 +1,5 @@
 using System.Net;
 using Dapper;
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Agents;
@@ -28,7 +27,7 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
 
     internal static async Task<Guid> OtherVersionAsync(TestDatabase database, SeededAgent agent) =>
         (
-            await new AgentStore(database.DataSource).RegisterVersionAsync(
+            await new AgentStore(database.DataSource, TestDatabase.Clock).RegisterVersionAsync(
                 agent.Id,
                 SeededAgent.Serialized(SeededAgent.ExampleVersionConfigured("another config")),
                 null,
@@ -46,7 +45,7 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
         Guid? recheckOf = null
     )
     {
-        var store = new RunStore(database.DataSource, new FakeTimeProvider());
+        var store = new RunStore(database.DataSource, TestDatabase.Clock);
         var run = await store.EnqueueAsync(
             agent.Id,
             versionId,
@@ -56,9 +55,9 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
             recheckOf,
             cancellationToken: Cancellation
         );
-        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var scenario = await new ScenarioStore(database.DataSource, TestDatabase.Clock).GetAsync(agent.Id, "refund", Cancellation);
         var check = Assert.Single(
-            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+            await new CheckStore(database.DataSource, TestDatabase.Clock).ListAsync(agent.Id, cancellationToken: Cancellation)
         );
         for (var sample = 1; sample <= samples; sample++)
         {
@@ -127,7 +126,7 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
     public async Task An_agent_with_a_queued_run_is_refused_with_409_and_kept_and_a_preview_changes_nothing()
     {
         var agent = await SeedAsync(database);
-        await new RunStore(database.DataSource, new FakeTimeProvider()).EnqueueAsync(
+        await new RunStore(database.DataSource, TestDatabase.Clock).EnqueueAsync(
             agent.Id,
             agent.VersionId,
             [],

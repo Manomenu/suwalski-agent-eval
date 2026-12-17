@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Evaluation.Runs;
 using Suwageval.Server.Evaluation.Runs.AgentErrors;
@@ -10,7 +9,7 @@ public sealed class AgentErrorStoreTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
+    private RunStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     private static Task<Guid> EnqueueAsync(RunStore store, SeededAgent agent) =>
         store.EnqueueAsync(agent.Id, agent.VersionId, [], agent.EndpointUrl, cancellationToken: Cancellation);
@@ -25,7 +24,7 @@ public sealed class AgentErrorStoreTests(TestDatabase database)
             [SeededAgent.Scenario("refund"), SeededAgent.Scenario("chat"), SeededAgent.Scenario("fine")],
             [SeededAgent.RefundAfterLookup("refund-called", "refund")]
         );
-        var scenarios = new ScenarioStore(database.DataSource, new FakeTimeProvider());
+        var scenarios = new ScenarioStore(database.DataSource, TestDatabase.Clock);
         var refund = (await scenarios.GetAsync(agent.Id, "refund", Cancellation))!;
         var chat = (await scenarios.GetAsync(agent.Id, "chat", Cancellation))!;
         var fine = (await scenarios.GetAsync(agent.Id, "fine", Cancellation))!;

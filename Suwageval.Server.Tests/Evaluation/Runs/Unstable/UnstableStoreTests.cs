@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Evaluation.Checks;
 using Suwageval.Server.Evaluation.Runs;
@@ -13,7 +12,7 @@ public sealed class UnstableStoreTests(TestDatabase database)
 
     private UnstableStore Unstable() => new(database.DataSource);
 
-    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
+    private RunStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     private Task<SeededAgent> NewAgentAsync(double threshold = 1.0) =>
         SeededAgent.CreateAsync(
@@ -33,9 +32,9 @@ public sealed class UnstableStoreTests(TestDatabase database)
     )
     {
         var id = await store.EnqueueAsync(agent.Id, agent.VersionId, [], agent.EndpointUrl, recheckOf, cancellationToken: Cancellation);
-        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var scenario = await new ScenarioStore(database.DataSource, TestDatabase.Clock).GetAsync(agent.Id, "refund", Cancellation);
         var check = Assert.Single(
-            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+            await new CheckStore(database.DataSource, TestDatabase.Clock).ListAsync(agent.Id, cancellationToken: Cancellation)
         );
         for (var i = 0; i < samplePassed.Length; i++)
         {

@@ -56,8 +56,8 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource, TimeProvide
                 new CommandDefinition(
                     """
                     INSERT INTO monitoring_conversations
-                        (agent_id, environment, conversation_key, agent_version_id, data_version, started_at, last_turn_at, turns)
-                    VALUES (@agentId, @environment, @conversationKey, @versionId, @dataVersion, @at, @at, 1)
+                        (agent_id, environment, conversation_key, agent_version_id, data_version, started_at, last_turn_at, turns, received_at)
+                    VALUES (@agentId, @environment, @conversationKey, @versionId, @dataVersion, @at, @at, 1, @now)
                     ON CONFLICT (agent_id, environment, conversation_key) DO UPDATE SET
                         version_changed = monitoring_conversations.version_changed
                                           OR monitoring_conversations.agent_version_id <> EXCLUDED.agent_version_id,
@@ -97,8 +97,8 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource, TimeProvide
             await connection.ExecuteAsync(
                 new CommandDefinition(
                     """
-                    INSERT INTO monitoring_turns (id, conversation_id, agent_version_id, data_version, at, items)
-                    VALUES (@id, @conversationId, @versionId, @dataVersion, @at, @items::jsonb)
+                    INSERT INTO monitoring_turns (id, conversation_id, agent_version_id, data_version, at, items, received_at)
+                    VALUES (@id, @conversationId, @versionId, @dataVersion, @at, @items::jsonb, @now)
                     """,
                     new
                     {
@@ -108,6 +108,7 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource, TimeProvide
                         dataVersion = turn.DataVersion,
                         at = turn.At,
                         items = JsonSerializer.Serialize(turn.Items, ContractJson.Options),
+                        now = time.GetUtcNow(),
                     },
                     transaction,
                     cancellationToken: cancellationToken

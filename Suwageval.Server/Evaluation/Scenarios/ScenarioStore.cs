@@ -275,7 +275,7 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource, TimeProvider ti
         return [.. rows];
     }
 
-    private static async Task AddRevisionAsync(
+    private async Task AddRevisionAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid scenarioId,
@@ -287,8 +287,8 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource, TimeProvider ti
         await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                INSERT INTO scenario_revisions (scenario_id, revision, content, content_hash)
-                VALUES (@scenarioId, @revision, @contentJson::jsonb, @hash)
+                INSERT INTO scenario_revisions (scenario_id, revision, content, content_hash, created_at)
+                VALUES (@scenarioId, @revision, @contentJson::jsonb, @hash, @now)
                 """,
                 new
                 {
@@ -296,6 +296,7 @@ internal sealed class ScenarioStore(NpgsqlDataSource dataSource, TimeProvider ti
                     revision,
                     contentJson,
                     hash,
+                    now = time.GetUtcNow(),
                 },
                 transaction,
                 cancellationToken: cancellationToken

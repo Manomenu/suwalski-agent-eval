@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk;
 using Suwageval.AgentSdk.Agents;
 using Suwageval.AgentSdk.Conversations;
@@ -25,7 +24,7 @@ public sealed class MonitoringChecksTests(TestDatabase database, ClassServer ser
 {
     private readonly WebApplicationFactory<Program> app = server.App;
 
-    private DateTimeOffset Now => server.Time.GetUtcNow();
+    private static DateTimeOffset Now => TestDatabase.Clock.GetUtcNow();
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -84,7 +83,7 @@ public sealed class MonitoringChecksTests(TestDatabase database, ClassServer ser
     private static Task<T> Get<T>(HttpClient client, string url) =>
         client.GetFromJsonAsync<T>(new Uri(url, UriKind.Relative), ContractJson.Options, Cancellation)!;
 
-    private async Task SendAsync(HttpClient client, string agent, string conversation, string answer, string? tool = null)
+    private static async Task SendAsync(HttpClient client, string agent, string conversation, string answer, string? tool = null)
     {
         var contract = AgentEndpointsTests.Version();
         List<ConversationItem> items = [new UserMessage { Text = "Hi" }];
@@ -128,8 +127,8 @@ public sealed class MonitoringChecksTests(TestDatabase database, ClassServer ser
 
     private async Task CloseAndCheckAsync(string agent)
     {
-        var agentId = (await new AgentStore(database.DataSource).GetAsync(agent, Cancellation))!.Id;
-        await new ConversationStore(database.DataSource, new FakeTimeProvider()).CloseIdleAsync(
+        var agentId = (await new AgentStore(database.DataSource, TestDatabase.Clock).GetAsync(agent, Cancellation))!.Id;
+        await new ConversationStore(database.DataSource, TestDatabase.Clock).CloseIdleAsync(
             agentId,
             DateTimeOffset.MaxValue.AddYears(-1),
             Cancellation
@@ -316,7 +315,11 @@ public sealed class MonitoringChecksTests(TestDatabase database, ClassServer ser
         var reopened = (await Get<ConversationList>(client, $"/monitoring/agents/{agent}/conversations")).Conversations[0];
         var stored = await app
             .Services.GetRequiredService<ConversationChecker>()
-            .CheckAsync(id, (await new AgentStore(database.DataSource).GetAsync(agent, Cancellation))!.Id, Cancellation);
+            .CheckAsync(
+                id,
+                (await new AgentStore(database.DataSource, TestDatabase.Clock).GetAsync(agent, Cancellation))!.Id,
+                Cancellation
+            );
 
         Assert.Equal(ConversationState.Open, reopened.State);
         Assert.Null(reopened.CheckedAt);

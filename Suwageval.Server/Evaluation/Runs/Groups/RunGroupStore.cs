@@ -5,7 +5,7 @@ using Suwageval.Server.Agents;
 
 namespace Suwageval.Server.Evaluation.Runs.Groups;
 
-internal sealed class RunGroupStore(NpgsqlDataSource dataSource)
+internal sealed class RunGroupStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     public async Task<IReadOnlyList<RunGroupRow>> ListAsync(Guid agentId, CancellationToken cancellationToken = default)
     {
@@ -87,12 +87,17 @@ internal sealed class RunGroupStore(NpgsqlDataSource dataSource)
             new CommandDefinition(
                 archived
                     ? """
-                    INSERT INTO archived_run_groups (agent_id, name)
-                    SELECT @agentId, name FROM unnest(@names::text[]) AS name
+                    INSERT INTO archived_run_groups (agent_id, name, archived_at)
+                    SELECT @agentId, name, @now FROM unnest(@names::text[]) AS name
                     ON CONFLICT DO NOTHING
                     """
                     : "DELETE FROM archived_run_groups WHERE agent_id = @agentId AND name = ANY(@names)",
-                new { agentId, names = names.ToArray() },
+                new
+                {
+                    agentId,
+                    names = names.ToArray(),
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );

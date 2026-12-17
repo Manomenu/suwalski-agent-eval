@@ -23,7 +23,7 @@ public sealed class RunExecutorTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
+    private RunStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     [SuppressMessage(
         "Reliability",
@@ -52,9 +52,9 @@ public sealed class RunExecutorTests(TestDatabase database)
         var run = await store.ClaimNextAsync(agent.Id, Cancellation);
         var executor = new RunExecutor(
             store,
-            new ScenarioStore(database.DataSource, new FakeTimeProvider()),
-            new CheckStore(database.DataSource, new FakeTimeProvider()),
-            new AgentStore(database.DataSource),
+            new ScenarioStore(database.DataSource, TestDatabase.Clock),
+            new CheckStore(database.DataSource, TestDatabase.Clock),
+            new AgentStore(database.DataSource, TestDatabase.Clock),
             new AgentClient(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }, time ?? new FakeTimeProvider()),
             simulator ?? RecordedModel.SimulatorAnswering("simulated-end.json"),
             judge ?? RecordedModel.JudgeAnswering("passed.json"),
@@ -728,7 +728,7 @@ public sealed class RunExecutorTests(TestDatabase database)
     public async Task Unreadable_stored_content_fails_the_run_with_the_reason()
     {
         var agent = await SeededAgent.CreateAsync(database.DataSource, "http://127.0.0.1:1", [], []);
-        await new ScenarioStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
+        await new ScenarioStore(database.DataSource, TestDatabase.Clock).UpsertAsync(
             agent.Id,
             [new ScenarioItem("broken", ["regression"], "{}")],
             Cancellation

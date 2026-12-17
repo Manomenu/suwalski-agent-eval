@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Time.Testing;
 using Suwageval.Server.Agents;
 using Suwageval.Server.Database;
 using Suwageval.Server.Evaluation.Checks;
@@ -11,14 +10,20 @@ public sealed class CheckStoreTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private CheckStore Store() => new(database.DataSource, new FakeTimeProvider());
+    private CheckStore Store() => new(database.DataSource, TestDatabase.Clock);
 
     private async Task<Guid> NewAgentWithScenariosAsync(params string[] scenarioKeys)
     {
-        var agent = (await new AgentStore(database.DataSource).CreateAsync(AgentStoreTests.UniqueName(), "http://agent.test", Cancellation))
+        var agent = (
+            await new AgentStore(database.DataSource, TestDatabase.Clock).CreateAsync(
+                AgentStoreTests.UniqueName(),
+                "http://agent.test",
+                Cancellation
+            )
+        )
             .Agent
             .Id;
-        await new ScenarioStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
+        await new ScenarioStore(database.DataSource, TestDatabase.Clock).UpsertAsync(
             agent,
             [.. scenarioKeys.Select(key => new ScenarioItem(key, [], "{}"))],
             Cancellation
@@ -90,7 +95,7 @@ public sealed class CheckStoreTests(TestDatabase database)
     {
         var store = Store();
         var agent = await NewAgentWithScenariosAsync("s1");
-        await new ScenarioStore(database.DataSource, new FakeTimeProvider()).DeleteAsync(agent, "s1", Cancellation);
+        await new ScenarioStore(database.DataSource, TestDatabase.Clock).DeleteAsync(agent, "s1", Cancellation);
 
         var result = await store.UpsertAsync(agent, [Item("c1", "s1")], Cancellation);
 

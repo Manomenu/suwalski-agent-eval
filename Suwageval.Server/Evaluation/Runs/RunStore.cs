@@ -71,9 +71,9 @@ internal sealed class RunStore(NpgsqlDataSource dataSource, TimeProvider time)
             new CommandDefinition(
                 """
                 INSERT INTO runs (agent_id, agent_version_id, tags, endpoint_url, recheck_of, verdicts_from, origin, reference, compared_with, run_group, label, note,
-                                  data_version, data_description, gate_retry_limit)
+                                  data_version, data_description, gate_retry_limit, created_at)
                 VALUES (@agentId, @agentVersionId, @tags, @endpointUrl, @recheckOf, @verdictsFrom, @origin::jsonb, @reference, @comparedWith, @runGroup, @label, @note,
-                        @dataVersion, @dataDescription, @gateRetryLimit)
+                        @dataVersion, @dataDescription, @gateRetryLimit, @now)
                 RETURNING id
                 """,
                 new
@@ -93,6 +93,7 @@ internal sealed class RunStore(NpgsqlDataSource dataSource, TimeProvider time)
                     dataVersion,
                     dataDescription,
                     gateRetryLimit,
+                    now = time.GetUtcNow(),
                 },
                 transaction,
                 cancellationToken: cancellationToken
