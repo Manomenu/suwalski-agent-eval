@@ -5,7 +5,7 @@ using Suwageval.Server.Database;
 
 namespace Suwageval.Server.Agents.Versions;
 
-internal sealed class VersionStore(NpgsqlDataSource dataSource)
+internal sealed class VersionStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     public async Task<IReadOnlyDictionary<Guid, VersionRunCounts>> RunCountsAsync(
         Guid agentId,
@@ -140,11 +140,12 @@ internal sealed class VersionStore(NpgsqlDataSource dataSource)
             new CommandDefinition(
                 """
                 UPDATE agent_versions
-                SET archived_at = CASE WHEN @archived THEN COALESCE(archived_at, now()) END
+                SET archived_at = CASE WHEN @archived THEN COALESCE(archived_at, @now) END
                 WHERE agent_id = @agentId AND id = ANY(@versionIds)
                 """,
                 new
                 {
+                    now = time.GetUtcNow(),
                     agentId,
                     versionIds = versionIds.ToArray(),
                     archived,

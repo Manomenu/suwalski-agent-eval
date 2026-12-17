@@ -13,7 +13,7 @@ public sealed class RunStoreTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private RunStore Store() => new(database.DataSource);
+    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
 
     private Task<SeededAgent> NewAgentAsync(double threshold = 1.0) =>
         SeededAgent.CreateAsync(
@@ -99,8 +99,10 @@ public sealed class RunStoreTests(TestDatabase database)
         var store = Store();
         var agent = await NewAgentAsync(threshold: 0.5);
         var id = await EnqueueAsync(store, agent);
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
-        var check = Assert.Single(await new CheckStore(database.DataSource).ListAsync(agent.Id, cancellationToken: Cancellation));
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var check = Assert.Single(
+            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+        );
 
         foreach (var (sample, passed) in new[] { (1, true), (2, false), (3, true), (4, false) })
         {
@@ -131,7 +133,7 @@ public sealed class RunStoreTests(TestDatabase database)
         var store = Store();
         var agent = await NewAgentAsync(threshold: 0.5);
         var id = await EnqueueAsync(store, agent);
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
 
         foreach (var (sample, status) in new[] { (1, SampleStatus.Done), (2, SampleStatus.Failed) })
         {
@@ -152,8 +154,10 @@ public sealed class RunStoreTests(TestDatabase database)
         var store = Store();
         var agent = await NewAgentAsync(threshold: 0.8);
         var id = await EnqueueAsync(store, agent);
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
-        var check = Assert.Single(await new CheckStore(database.DataSource).ListAsync(agent.Id, cancellationToken: Cancellation));
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var check = Assert.Single(
+            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+        );
 
         await store.AddSampleAsync(
             id,
@@ -188,7 +192,7 @@ public sealed class RunStoreTests(TestDatabase database)
         Assert.Contains("\"tool\": \"refund_order\"", verdict.Definition, StringComparison.Ordinal);
 
         var changed = SeededAgent.RefundAfterLookup("refund-called", "refund", 0.5);
-        await new CheckStore(database.DataSource).UpsertAsync(
+        await new CheckStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
             agent.Id,
             [new CheckItem(changed.Key, changed.ScenarioKey, JsonSerializer.Serialize(changed, ContractJson.Options))],
             Cancellation
@@ -204,7 +208,7 @@ public sealed class RunStoreTests(TestDatabase database)
         var store = Store();
         var agent = await NewAgentAsync();
         var id = await EnqueueAsync(store, agent);
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
 
         await store.AddSampleAsync(
             id,
@@ -221,7 +225,7 @@ public sealed class RunStoreTests(TestDatabase database)
         var store = Store();
         var agent = await NewAgentAsync();
         var id = await EnqueueAsync(store, agent);
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
         var sample = new NewSample(scenario!.Id, scenario.Revision, 1, SampleStatus.Failed, null, "down", null, [], []);
         await store.AddSampleAsync(id, sample, Cancellation);
 

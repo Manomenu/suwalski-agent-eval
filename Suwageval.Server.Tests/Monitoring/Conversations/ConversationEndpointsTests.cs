@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk.Agents;
 using Suwageval.AgentSdk.Conversations;
 using Suwageval.AgentSdk.Monitoring;
@@ -214,7 +215,7 @@ public sealed class ConversationEndpointsTests(TestDatabase database, ClassServe
     {
         var name = await MonitoredAgent(new MonitoringSettings { CloseAfter = "1m" });
         await Send(Batch(name, Contract(), withContract: true, Turn("c-4", "Hi", Noon)));
-        var store = new ConversationStore(database.DataSource);
+        var store = new ConversationStore(database.DataSource, new FakeTimeProvider());
         var agent = (await new AgentStore(database.DataSource).GetAsync(name, TestContext.Current.CancellationToken))!;
 
         var notYet = await store.CloseIdleAsync(agent.Id, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);

@@ -17,6 +17,8 @@ import {
     type DraftCut,
 } from "./conversations";
 
+let draftRuns = 0;
+
 export function ScenarioDraftButton({
     conversationId,
     items,
@@ -135,7 +137,8 @@ export function ScenarioDraftButton({
                                         </div>
                                         <Button
                                             onClick={() => {
-                                                setGenerated(Date.now());
+                                                draftRuns += 1;
+                                                setGenerated(draftRuns);
                                             }}
                                         >
                                             Generate scenario

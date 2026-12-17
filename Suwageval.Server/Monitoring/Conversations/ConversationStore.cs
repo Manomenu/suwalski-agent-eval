@@ -6,7 +6,7 @@ using Suwageval.AgentSdk.Monitoring;
 
 namespace Suwageval.Server.Monitoring.Conversations;
 
-internal sealed class ConversationStore(NpgsqlDataSource dataSource)
+internal sealed class ConversationStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const string ConversationSelect = """
         SELECT c.id, a.name AS AgentName, c.environment, c.conversation_key AS ConversationKey, c.agent_version_id AS AgentVersionId,
@@ -69,11 +69,12 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
                         turns = monitoring_conversations.turns + 1,
                         started_at = LEAST(monitoring_conversations.started_at, EXCLUDED.started_at),
                         last_turn_at = GREATEST(monitoring_conversations.last_turn_at, EXCLUDED.last_turn_at),
-                        received_at = now()
+                        received_at = @now
                     RETURNING id
                     """,
                     new
                     {
+                        now = time.GetUtcNow(),
                         agentId,
                         environment,
                         conversationKey = turn.ConversationId,
@@ -124,10 +125,15 @@ internal sealed class ConversationStore(NpgsqlDataSource dataSource)
         return await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                UPDATE monitoring_conversations SET state = 'Closed', closed_at = now()
+                UPDATE monitoring_conversations SET state = 'Closed', closed_at = @now
                 WHERE agent_id = @agentId AND state = 'Open' AND received_at < @idleSince
                 """,
-                new { agentId, idleSince },
+                new
+                {
+                    agentId,
+                    idleSince,
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );

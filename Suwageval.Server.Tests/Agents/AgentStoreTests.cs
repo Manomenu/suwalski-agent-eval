@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.Server.Agents;
 using Suwageval.Server.Agents.Versions;
 using Suwageval.Server.Database;
@@ -104,7 +105,12 @@ public sealed class AgentStoreTests(TestDatabase database)
         var first = await store.RegisterVersionAsync(agent.Id, """{"model":"m1"}""", null, cancellationToken: Cancellation);
         await store.RegisterVersionAsync(agent.Id, """{"model":"m2"}""", null, cancellationToken: Cancellation);
 
-        await new VersionStore(database.DataSource).ArchiveVersionsAsync(agent.Id, [first.Version.Id], archived: true, Cancellation);
+        await new VersionStore(database.DataSource, new FakeTimeProvider()).ArchiveVersionsAsync(
+            agent.Id,
+            [first.Version.Id],
+            archived: true,
+            Cancellation
+        );
 
         Assert.Equal(1, (await store.CountAsync(agent.Id, Cancellation)).Versions);
     }
@@ -115,7 +121,12 @@ public sealed class AgentStoreTests(TestDatabase database)
         var store = Store();
         var agent = (await store.CreateAsync(UniqueName(), "http://one.test", Cancellation)).Agent;
         var first = await store.RegisterVersionAsync(agent.Id, """{"model":"m1"}""", null, cancellationToken: Cancellation);
-        await new VersionStore(database.DataSource).ArchiveVersionsAsync(agent.Id, [first.Version.Id], archived: true, Cancellation);
+        await new VersionStore(database.DataSource, new FakeTimeProvider()).ArchiveVersionsAsync(
+            agent.Id,
+            [first.Version.Id],
+            archived: true,
+            Cancellation
+        );
         Assert.NotNull((await store.GetVersionAsync(first.Version.Id, Cancellation))?.ArchivedAt);
 
         var again = await store.RegisterVersionAsync(agent.Id, """{"model":"m1"}""", null, cancellationToken: Cancellation);

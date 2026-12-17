@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk;
 using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Runs;
@@ -18,7 +19,7 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private RunStore Store() => new(database.DataSource);
+    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
 
     [SuppressMessage(
         "Reliability",
@@ -87,8 +88,10 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
             runGroup: runGroup,
             cancellationToken: Cancellation
         );
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
-        var check = Assert.Single(await new CheckStore(database.DataSource).ListAsync(agent.Id, cancellationToken: Cancellation));
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var check = Assert.Single(
+            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+        );
         for (var i = 0; i < samplePassed.Length; i++)
         {
             var failed = error is not null || (errored?[i] ?? false);
@@ -168,7 +171,7 @@ public sealed class RegressionHistoryTests(TestDatabase database, ClassServer se
         var agent = await NewAgentAsync();
         await PassAsync(agent, Reference());
         await PassAsync(agent, Reference());
-        await new CheckStore(database.DataSource).UpsertAsync(
+        await new CheckStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
             agent.Id,
             [
                 new CheckItem(

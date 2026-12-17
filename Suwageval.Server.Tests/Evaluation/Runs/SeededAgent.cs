@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Suwageval.AgentSdk;
 using Suwageval.AgentSdk.Agents;
@@ -139,7 +140,7 @@ internal sealed record SeededAgent(Guid Id, string Name, Guid VersionId, string 
         {
             await agents.SetSettingsAsync(agent.Id, agentSamples, null, cancellationToken: TestContext.Current.CancellationToken);
         }
-        await new ScenarioStore(dataSource).UpsertAsync(
+        await new ScenarioStore(dataSource, new FakeTimeProvider()).UpsertAsync(
             agent.Id,
             [
                 .. scenarios.Select(scenario => new ScenarioItem(
@@ -150,7 +151,7 @@ internal sealed record SeededAgent(Guid Id, string Name, Guid VersionId, string 
             ],
             TestContext.Current.CancellationToken
         );
-        await new CheckStore(dataSource).UpsertAsync(
+        await new CheckStore(dataSource, new FakeTimeProvider()).UpsertAsync(
             agent.Id,
             [.. checks.Select(check => new CheckItem(check.Key, check.ScenarioKey, JsonSerializer.Serialize(check, ContractJson.Options)))],
             TestContext.Current.CancellationToken

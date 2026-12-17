@@ -29,7 +29,7 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private RunStore Store() => new(database.DataSource);
+    private RunStore Store() => new(database.DataSource, new FakeTimeProvider());
 
     private HttpClient Client()
     {
@@ -52,7 +52,7 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
         };
 
     private async Task UpsertCheckAsync(SeededAgent agent, CheckInput check) =>
-        await new CheckStore(database.DataSource).UpsertAsync(
+        await new CheckStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
             agent.Id,
             [new CheckItem(check.Key, check.ScenarioKey, JsonSerializer.Serialize(check, ContractJson.Options))],
             Cancellation
@@ -67,8 +67,8 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
     {
         var store = Store();
         var run = await store.ClaimNextAsync(agent.Id, Cancellation) ?? throw new InvalidOperationException("nothing is queued");
-        var scenarios = new ScenarioStore(database.DataSource);
-        var checks = new CheckStore(database.DataSource);
+        var scenarios = new ScenarioStore(database.DataSource, new FakeTimeProvider());
+        var checks = new CheckStore(database.DataSource, new FakeTimeProvider());
         var options = Options.Create(new RunOptions { MaxParallelScenarios = 2 });
         var answering = judge ?? RecordedModel.JudgeAnswering("passed.json");
         var argumentJudge = RecordedModel.Answering("passed.json").ArgumentJudge();
@@ -362,12 +362,12 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
         );
         var source = await FinishedRunAsync(agent);
         var edited = SeededAgent.Scenario("edited") with { Conversation = [new UserMessage { Text = "A different question." }] };
-        await new ScenarioStore(database.DataSource).UpsertAsync(
+        await new ScenarioStore(database.DataSource, new FakeTimeProvider()).UpsertAsync(
             agent.Id,
             [new ScenarioItem("edited", edited.Tags, JsonSerializer.Serialize(edited, ContractJson.Options))],
             Cancellation
         );
-        await new ScenarioStore(database.DataSource).DeleteAsync(agent.Id, "gone", Cancellation);
+        await new ScenarioStore(database.DataSource, new FakeTimeProvider()).DeleteAsync(agent.Id, "gone", Cancellation);
         await UpsertCheckAsync(agent, Changed("kept-called", "kept"));
 
         await RecheckAsync(Client(), source);
@@ -418,7 +418,7 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
         var client = Client();
         await UpsertCheckAsync(agent, Changed("refund-called", "refund"));
         await UpsertCheckAsync(agent, Polite("polite", "refund"));
-        await new CheckStore(database.DataSource).DeleteAsync(agent.Id, "refund-event", Cancellation);
+        await new CheckStore(database.DataSource, new FakeTimeProvider()).DeleteAsync(agent.Id, "refund-event", Cancellation);
 
         var plan = await PlanAsync(client, source);
 
@@ -550,7 +550,7 @@ public sealed class RunRecheckTests(TestDatabase database, ClassServer server) :
             [SeededAgent.RefundAfterLookup("refund-called", "refund")]
         );
         var source = await FinishedRunAsync(agent);
-        await new ScenarioStore(database.DataSource).DeleteAsync(agent.Id, "refund", Cancellation);
+        await new ScenarioStore(database.DataSource, new FakeTimeProvider()).DeleteAsync(agent.Id, "refund", Cancellation);
         var client = Client();
 
         var plan = await PlanAsync(client, source);

@@ -8,7 +8,7 @@ using Suwageval.Server.Database;
 
 namespace Suwageval.Server.Monitoring.Checks;
 
-internal sealed class MonitoringCheckStore(NpgsqlDataSource dataSource)
+internal sealed class MonitoringCheckStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     public async Task<IReadOnlyList<CheckResult>> ReplaceAsync(
         Guid agentId,
@@ -76,11 +76,16 @@ internal sealed class MonitoringCheckStore(NpgsqlDataSource dataSource)
         var deleted = await connection.QueryAsync<string>(
             new CommandDefinition(
                 """
-                UPDATE monitoring_checks SET deleted_at = now()
+                UPDATE monitoring_checks SET deleted_at = @now
                 WHERE agent_id = @agentId AND deleted_at IS NULL AND NOT (key = ANY(@keys))
                 RETURNING key
                 """,
-                new { agentId, keys = checks.Select(check => check.Key).ToArray() },
+                new
+                {
+                    agentId,
+                    keys = checks.Select(check => check.Key).ToArray(),
+                    now = time.GetUtcNow(),
+                },
                 transaction,
                 cancellationToken: cancellationToken
             )

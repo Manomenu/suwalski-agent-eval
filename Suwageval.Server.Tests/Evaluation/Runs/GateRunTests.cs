@@ -38,7 +38,7 @@ public sealed class GateRunTests(TestDatabase database)
     )]
     private async Task<RunResults> GateAsync(SeededAgent agent, int? agentRetryLimit = 5, int parallel = 2)
     {
-        var store = new RunStore(database.DataSource);
+        var store = new RunStore(database.DataSource, new FakeTimeProvider());
         await store.EnqueueAsync(
             agent.Id,
             agent.VersionId,
@@ -50,8 +50,8 @@ public sealed class GateRunTests(TestDatabase database)
         var run = await store.ClaimNextAsync(agent.Id, Cancellation) ?? throw new InvalidOperationException("nothing was queued");
         var executor = new RunExecutor(
             store,
-            new ScenarioStore(database.DataSource),
-            new CheckStore(database.DataSource),
+            new ScenarioStore(database.DataSource, new FakeTimeProvider()),
+            new CheckStore(database.DataSource, new FakeTimeProvider()),
             new AgentStore(database.DataSource),
             new AgentClient(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }, new FakeTimeProvider()),
             RecordedModel.SimulatorAnswering("simulated-end.json"),
@@ -185,7 +185,7 @@ public sealed class GateRunTests(TestDatabase database)
             [SeededAgent.RefundAfterLookup("refund-called", "refund")]
         );
         await GateAsync(agent);
-        var store = new RunStore(database.DataSource);
+        var store = new RunStore(database.DataSource, new FakeTimeProvider());
 
         foreach (var grouping in Enum.GetValues<RunGrouping>())
         {
@@ -193,7 +193,12 @@ public sealed class GateRunTests(TestDatabase database)
             Assert.Equal(0, await store.CountAsync(agent.Id, [], grouping: grouping, cancellationToken: Cancellation));
         }
         Assert.Empty(EffectiveRuns.Pick(await store.ListAsync(agent.Id, Cancellation), 10));
-        Assert.Empty(await new Server.Agents.Versions.VersionStore(database.DataSource).RunCountsAsync(agent.Id, Cancellation));
+        Assert.Empty(
+            await new Server.Agents.Versions.VersionStore(database.DataSource, new FakeTimeProvider()).RunCountsAsync(
+                agent.Id,
+                Cancellation
+            )
+        );
     }
 
     [Fact]

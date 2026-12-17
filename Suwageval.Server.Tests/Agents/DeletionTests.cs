@@ -1,5 +1,6 @@
 using System.Net;
 using Dapper;
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.Contracts.Agents;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Agents;
@@ -45,7 +46,7 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
         Guid? recheckOf = null
     )
     {
-        var store = new RunStore(database.DataSource);
+        var store = new RunStore(database.DataSource, new FakeTimeProvider());
         var run = await store.EnqueueAsync(
             agent.Id,
             versionId,
@@ -55,8 +56,10 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
             recheckOf,
             cancellationToken: Cancellation
         );
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
-        var check = Assert.Single(await new CheckStore(database.DataSource).ListAsync(agent.Id, cancellationToken: Cancellation));
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var check = Assert.Single(
+            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+        );
         for (var sample = 1; sample <= samples; sample++)
         {
             await store.AddSampleAsync(
@@ -124,7 +127,7 @@ public sealed class DeletionTests(TestDatabase database, ClassServer classServer
     public async Task An_agent_with_a_queued_run_is_refused_with_409_and_kept_and_a_preview_changes_nothing()
     {
         var agent = await SeedAsync(database);
-        await new RunStore(database.DataSource).EnqueueAsync(
+        await new RunStore(database.DataSource, new FakeTimeProvider()).EnqueueAsync(
             agent.Id,
             agent.VersionId,
             [],

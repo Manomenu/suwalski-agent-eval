@@ -1,5 +1,6 @@
 using System.Net;
 using Dapper;
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.Contracts.Runs;
 using Suwageval.Server.Evaluation.Checks;
 using Suwageval.Server.Evaluation.Runs;
@@ -24,7 +25,7 @@ public sealed class RunGroupEndpointsTests(TestDatabase database, ClassServer cl
 
     private async Task<Guid> FinishedRunAsync(SeededAgent agent, string? group, int samples = 1, Guid? recheckOf = null)
     {
-        var store = new RunStore(database.DataSource);
+        var store = new RunStore(database.DataSource, new FakeTimeProvider());
         var run = await store.EnqueueAsync(
             agent.Id,
             agent.VersionId,
@@ -35,8 +36,10 @@ public sealed class RunGroupEndpointsTests(TestDatabase database, ClassServer cl
             runGroup: group,
             cancellationToken: Cancellation
         );
-        var scenario = await new ScenarioStore(database.DataSource).GetAsync(agent.Id, "refund", Cancellation);
-        var check = Assert.Single(await new CheckStore(database.DataSource).ListAsync(agent.Id, cancellationToken: Cancellation));
+        var scenario = await new ScenarioStore(database.DataSource, new FakeTimeProvider()).GetAsync(agent.Id, "refund", Cancellation);
+        var check = Assert.Single(
+            await new CheckStore(database.DataSource, new FakeTimeProvider()).ListAsync(agent.Id, cancellationToken: Cancellation)
+        );
         for (var sample = 1; sample <= samples; sample++)
         {
             await store.AddSampleAsync(
@@ -144,7 +147,7 @@ public sealed class RunGroupEndpointsTests(TestDatabase database, ClassServer cl
     public async Task A_group_with_a_queued_run_is_refused_with_409_and_kept()
     {
         var agent = await SeedAsync();
-        var queued = await new RunStore(database.DataSource).EnqueueAsync(
+        var queued = await new RunStore(database.DataSource, new FakeTimeProvider()).EnqueueAsync(
             agent.Id,
             agent.VersionId,
             [],

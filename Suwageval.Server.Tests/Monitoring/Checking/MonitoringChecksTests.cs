@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.AgentSdk;
 using Suwageval.AgentSdk.Agents;
 using Suwageval.AgentSdk.Conversations;
@@ -128,7 +129,11 @@ public sealed class MonitoringChecksTests(TestDatabase database, ClassServer ser
     private async Task CloseAndCheckAsync(string agent)
     {
         var agentId = (await new AgentStore(database.DataSource).GetAsync(agent, Cancellation))!.Id;
-        await new ConversationStore(database.DataSource).CloseIdleAsync(agentId, DateTimeOffset.MaxValue.AddYears(-1), Cancellation);
+        await new ConversationStore(database.DataSource, new FakeTimeProvider()).CloseIdleAsync(
+            agentId,
+            DateTimeOffset.MaxValue.AddYears(-1),
+            Cancellation
+        );
         var checking = app.Services.GetRequiredService<CheckingStore>();
         var checker = app.Services.GetRequiredService<ConversationChecker>();
         foreach (var (conversationId, ofAgent) in await checking.UncheckedAsync(1000, Cancellation))

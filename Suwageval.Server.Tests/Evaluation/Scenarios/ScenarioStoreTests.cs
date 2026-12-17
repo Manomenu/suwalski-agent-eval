@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Suwageval.Server.Agents;
 using Suwageval.Server.Database;
 using Suwageval.Server.Evaluation.Scenarios;
@@ -9,7 +10,7 @@ public sealed class ScenarioStoreTests(TestDatabase database)
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private ScenarioStore Store() => new(database.DataSource);
+    private ScenarioStore Store() => new(database.DataSource, new FakeTimeProvider());
 
     private async Task<Guid> NewAgentAsync() =>
         (await new AgentStore(database.DataSource).CreateAsync(AgentStoreTests.UniqueName(), "http://agent.test", Cancellation)).Agent.Id;

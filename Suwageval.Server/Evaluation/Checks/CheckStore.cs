@@ -4,7 +4,7 @@ using Suwageval.Server.Database;
 
 namespace Suwageval.Server.Evaluation.Checks;
 
-internal sealed class CheckStore(NpgsqlDataSource dataSource)
+internal sealed class CheckStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const string LatestRevision = """
         SELECT c.id, c.agent_id AS AgentId, c.key, s.key AS ScenarioKey, r.revision, r.content::text AS Content,
@@ -121,11 +121,16 @@ internal sealed class CheckStore(NpgsqlDataSource dataSource)
             var deleted = await connection.QueryAsync<string>(
                 new CommandDefinition(
                     """
-                    UPDATE checks SET deleted_at = now()
+                    UPDATE checks SET deleted_at = @now
                     WHERE agent_id = @agentId AND deleted_at IS NULL AND NOT (key = ANY(@keys))
                     RETURNING key
                     """,
-                    new { agentId, keys = items.Select(item => item.Key).ToArray() },
+                    new
+                    {
+                        agentId,
+                        keys = items.Select(item => item.Key).ToArray(),
+                        now = time.GetUtcNow(),
+                    },
                     transaction,
                     cancellationToken: cancellationToken
                 )
@@ -158,8 +163,13 @@ internal sealed class CheckStore(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var deleted = await connection.ExecuteAsync(
             new CommandDefinition(
-                "UPDATE checks SET deleted_at = now() WHERE agent_id = @agentId AND key = @key AND deleted_at IS NULL",
-                new { agentId, key },
+                "UPDATE checks SET deleted_at = @now WHERE agent_id = @agentId AND key = @key AND deleted_at IS NULL",
+                new
+                {
+                    agentId,
+                    key,
+                    now = time.GetUtcNow(),
+                },
                 cancellationToken: cancellationToken
             )
         );
