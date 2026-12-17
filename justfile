@@ -29,6 +29,18 @@ web *args:
 db *args:
     @{{ suwgate }} dev db {{ args }}
 
+# A video of an interaction with the app running locally, built from blocks, one action on the page each; for a PR proof or a recap, never a test (just record --help explains the blocks and lists them)
+[group('run')]
+[positional-arguments]
+record *args:
+    @cd Suwageval.Web && pnpm --silent record "$@"
+
+# A picture of a state of the app running locally, reached with the blocks of just record; for a PR proof or a recap, never a test (just screenshot --help)
+[group('run')]
+[positional-arguments]
+screenshot *args:
+    @cd Suwageval.Web && pnpm --silent screenshot "$@"
+
 # Regenerate the API contract (contract/openapi.json) and the web app's types from it, after changing a record the API sends or receives; then raise the contract's version in contract/package.json
 [group('dev')]
 api-types:
