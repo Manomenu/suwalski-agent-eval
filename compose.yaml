@@ -12,10 +12,11 @@ services:
       - "127.0.0.1:5463:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
+    command: ["postgres", "-c", "max_connections=400"]
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "suwageval", "-d", "suwageval"]
+      test: ["CMD", "pg_isready", "-t", "2", "-h", "127.0.0.1", "-U", "suwageval", "-d", "suwageval"]
       interval: 5s
-      timeout: 3s
+      timeout: 10s
       retries: 20
 
   server:
@@ -50,10 +51,11 @@ services:
       POSTGRES_DB: suwageval
     volumes:
       - postgres:/var/lib/postgresql/data
+    command: ["postgres", "-c", "max_connections=400"]
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "suwageval", "-d", "suwageval"]
+      test: ["CMD", "pg_isready", "-t", "2", "-h", "127.0.0.1", "-U", "suwageval", "-d", "suwageval"]
       interval: 5s
-      timeout: 3s
+      timeout: 10s
       retries: 10
 
   web:
