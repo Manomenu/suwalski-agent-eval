@@ -42,7 +42,7 @@ just agent-publish VERSION  # release Suwageval.AgentSdk to nuget.org through it
 just agent-publish-local VERSION  # the fallback, with a key from .env: a first release the workflow cannot make, or another feed
 ```
 
-The quick gate has a budget (suwgate's, 20 s) and fails above it, so what is slow runs only in the full gate: the server's tests. `SUWGATE_QUICK_LIMIT=<seconds>` raises the budget on a machine that is slow across the board. The scripts behind these and `suwgate` itself answer `--help`. Plain `dotnet` works too: `dotnet build Suwageval.slnx`, `dotnet test --solution Suwageval.slnx`.
+The quick gate has a time budget and warns, staying green, when a run goes over it, so what is slow runs only in the full gate: the server's tests. `SUWGATE_QUICK_LIMIT=<seconds>` raises the budget on a machine that is slow across the board. The scripts behind these and `suwgate` itself answer `--help`. Plain `dotnet` works too: `dotnet build Suwageval.slnx`, `dotnet test --solution Suwageval.slnx`.
 
 New human-facing commands go into the matching group of the `justfile`; a family of related commands becomes a module beside it (`<name>.just`, `mod <name>` in the `justfile`).
 
@@ -52,7 +52,7 @@ A linked git worktree gets its own test and e2e databases and its own e2e ports,
 
 ## Claude Code hooks
 
-The committed Claude Code settings run the quick gate when Claude stops (`suwgate hook stop`) and block the stop while it fails, once per turn. The quick gate costs what the change since master costs: the .NET steps run only when a .NET file changed (and test only the projects of the guards), the web steps only for changed web code. A turn that left HEAD, the changes and the untracked files as they were at the last green run does not run it at all. `suwgate hook guard-edit` refuses edits to existing migrations, lockfiles, `openapi.d.ts` and `contract/openapi.json` with a message saying what to do, and warns when an edit of the gate (`suwgate.yml`, `layers.json`, the tool configs, the workflows, `Suwageval.Gate/`) puts it on one branch with product code.
+The committed Claude Code settings run the quick gate when Claude stops after a turn that left uncommitted changes (`suwgate hook stop`) and block the stop while it fails, once per turn. The quick gate costs what the change since master costs: the .NET steps run only when a .NET file changed (and test only the projects of the guards), the web steps only for changed web code. A working tree whose files are the ones the last green run passed on does not run it again, and the pre-commit hook shares that mark. `suwgate hook guard-edit` refuses edits to existing migrations, lockfiles, `openapi.d.ts` and `contract/openapi.json` with a message saying what to do, and warns when an edit of the gate (`suwgate.yml`, `layers.json`, the tool configs, the workflows, `Suwageval.Gate/`) puts it on one branch with product code.
 
 ## Guardrails of acceptance criteria
 
