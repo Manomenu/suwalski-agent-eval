@@ -11,8 +11,8 @@ const highlightedByYaml = new Map<string, Promise<string | null>>();
 function highlightedHtml(yaml: string): Promise<string | null> {
     let html = highlightedByYaml.get(yaml);
     if (html === undefined) {
-        html = loadHighlighter().then(
-            (highlighter) => {
+        html = loadHighlighter()
+            .then((highlighter) => {
                 const hangs = hangingIndents(yaml.split("\n"));
                 return highlighter.codeToHtml(yaml, {
                     lang: "yaml",
@@ -33,9 +33,11 @@ function highlightedHtml(yaml: string): Promise<string | null> {
                         },
                     ],
                 });
-            },
-            () => null,
-        );
+            })
+            .catch(() => {
+                highlightedByYaml.delete(yaml);
+                return null;
+            });
         highlightedByYaml.set(yaml, html);
     }
     return html;

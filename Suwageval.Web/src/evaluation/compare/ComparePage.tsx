@@ -1,6 +1,6 @@
 import { Alert, Anchor, Badge, cn, formatPercent, Paper, SegmentedControl, Spinner, ToggleChip, Tooltip } from "@maniumek/suwfrontkit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { Failure } from "../../api/Failure";
 import { ModelJudgedIcon } from "../../verdict/ModelJudgedIcon";
@@ -105,6 +105,24 @@ function Loaded({
     onBaseline: (runId: string) => void;
 }) {
     const agent = comparison.agent;
+    const reportAgent = useReportAgent(agent);
+    return (
+        <div ref={reportAgent} className="contents">
+            <LoadedVersions selection={selection} comparison={comparison} onBaseline={onBaseline} />
+        </div>
+    );
+}
+
+function LoadedVersions({
+    selection,
+    comparison,
+    onBaseline,
+}: {
+    selection: ValidSelection;
+    comparison: RunComparison;
+    onBaseline: (runId: string) => void;
+}) {
+    const agent = comparison.agent;
     const versionIds = [...new Set(comparison.runs.map((column) => column.run.agentVersionId))];
     const base = useQuery(comparedVersionsQuery(agent, versionIds));
 
@@ -143,15 +161,6 @@ function View({
     const [byTag, setByTag] = useState(false);
     const [selectedTags, selectTags] = useTagFilter();
     const [open, toggleOpen] = useOpenScenarios();
-    const reportAgent = useReportAgent(variants.agent);
-    const showComparison = useCallback(() => {
-        const stopReporting = reportAgent();
-        const cancelPrint = printOnLoad();
-        return () => {
-            stopReporting();
-            cancelPrint();
-        };
-    }, [reportAgent]);
     const filtered = selectedTags.length > 0;
     const columns = variants.runs.length;
     const tagged = variants.scenarios.filter((scenario) => keepsTags(scenario.tags, selectedTags));
@@ -170,7 +179,7 @@ function View({
     };
 
     return (
-        <div ref={showComparison} className="flex flex-col gap-4">
+        <div ref={printOnLoad} className="flex flex-col gap-4">
             <div className="no-print flex flex-wrap items-center gap-2.5">
                 <Anchor href="/">Agents</Anchor>/<Anchor href={agentEvaluationHref(variants.agent)}>{variants.agent}</Anchor>
             </div>
