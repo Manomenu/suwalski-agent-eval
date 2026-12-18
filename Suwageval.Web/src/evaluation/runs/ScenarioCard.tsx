@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Alert, Badge, Paper } from "@maniumek/suwfrontkit";
 
 import { OnPaper } from "../../print/OnPaper";
@@ -21,6 +21,17 @@ import { visibleChecks } from "./hidePassed";
 import { isSimulated, sampleTitle } from "./simulation";
 import { scenarioAnchor } from "../../routes/links";
 import { type UnstableCheck } from "../unstable/api";
+
+function subscribeToHash(onChange: () => void): () => void {
+    window.addEventListener("hashchange", onChange);
+    return () => {
+        window.removeEventListener("hashchange", onChange);
+    };
+}
+
+function currentHash(): string {
+    return window.location.hash;
+}
 
 function SampleRowLabel({ scenario, sample }: { scenario: ScenarioRunResult; sample: SampleResult }) {
     const verdict = sampleVerdict(scenario, sample.sample);
@@ -56,16 +67,16 @@ export function ScenarioCard({
     unstable: UnstableCheck[];
     hidePassed: boolean;
 }) {
-    const [openSamples, setOpenSamples] = useState<string[]>([]);
-    useEffect(() => {
-        const openFromHash = () => {
-            const target = scenario.checks.find((check) => `#${checkAnchor(scenario.key, check.key)}` === window.location.hash);
-            if (target !== undefined) setOpenSamples((open) => [...new Set([...open, ...samplesToOpen(target)])]);
-        };
-        openFromHash();
-        window.addEventListener("hashchange", openFromHash);
-        return () => window.removeEventListener("hashchange", openFromHash);
-    }, [scenario]);
+    const hash = useSyncExternalStore(subscribeToHash, currentHash);
+    const target = scenario.checks.find((check) => `#${checkAnchor(scenario.key, check.key)}` === hash);
+    const openedByHash = target === undefined ? [] : samplesToOpen(target);
+    const hashOpening = `${hash} ${openedByHash.join(",")}`;
+    const [openSamples, setOpenSamples] = useState(openedByHash);
+    const [openedFor, setOpenedFor] = useState(hashOpening);
+    if (openedFor !== hashOpening) {
+        setOpenedFor(hashOpening);
+        setOpenSamples([...new Set([...openSamples, ...openedByHash])]);
+    }
     return (
         <Paper id={scenarioAnchor(scenario.key)}>
             <div className="flex flex-col gap-3">

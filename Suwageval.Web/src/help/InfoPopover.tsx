@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
 const INFO_ICON = (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" className="size-3.5">
@@ -9,12 +9,10 @@ const INFO_ICON = (
 
 export function InfoPopover({ about, children }: { about: string; children: ReactNode }) {
     const [open, setOpen] = useState(false);
-    const root = useRef<HTMLSpanElement>(null);
-
-    useEffect(() => {
-        if (!open) return;
+    const closeOnOutsideOrEscape = useCallback((dialog: HTMLDivElement) => {
+        const root = dialog.parentElement;
         const close = (event: Event) => {
-            if (event instanceof KeyboardEvent ? event.key === "Escape" : !root.current?.contains(event.target as Node)) setOpen(false);
+            if (event instanceof KeyboardEvent ? event.key === "Escape" : !root?.contains(event.target as Node)) setOpen(false);
         };
         document.addEventListener("pointerdown", close);
         document.addEventListener("keydown", close);
@@ -22,10 +20,10 @@ export function InfoPopover({ about, children }: { about: string; children: Reac
             document.removeEventListener("pointerdown", close);
             document.removeEventListener("keydown", close);
         };
-    }, [open]);
+    }, []);
 
     return (
-        <span ref={root} className="no-print relative inline-flex">
+        <span className="no-print relative inline-flex">
             <button
                 type="button"
                 aria-label={`About ${about}`}
@@ -39,6 +37,7 @@ export function InfoPopover({ about, children }: { about: string; children: Reac
             </button>
             {open && (
                 <div
+                    ref={closeOnOutsideOrEscape}
                     role="dialog"
                     aria-label={about}
                     className="absolute bottom-full left-0 z-[60] mb-2 flex w-80 max-w-[90vw] flex-col gap-2 rounded-md border border-border bg-secondary px-3 py-2 text-sm font-normal text-secondary-foreground shadow-md"

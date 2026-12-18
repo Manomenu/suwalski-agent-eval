@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, formatDateTime, Paper, Spinner, ToggleChip } from "@maniumek/suwfrontkit";
 import { DataVersion } from "../../dataVersion/DataVersion";
+import { useCallback } from "react";
 
 import { isNotFound } from "../../api/client";
 import { Failure } from "../../api/Failure";
@@ -30,11 +31,11 @@ import { useTagFilter } from "../../tagFilter/useTagFilter";
 import { hiddenCounts, hiddenLine, visibleScenarios } from "./hidePassed";
 import { useHidePassed } from "./useHidePassed";
 import { useRunResults } from "./useRunResults";
-import { useScrollToHash } from "./useScrollToHash";
+import { scrollToHash } from "./scrollToHash";
 import { useUnstableChecks } from "../unstable/useUnstableChecks";
 import { agentEvaluationHref, runHref, compareGroupHref, versionInUseHref } from "../../routes/links";
 import { PrintButton } from "../../print/PrintButton";
-import { usePrintOnLoad } from "../../print/usePrintOnLoad";
+import { printOnLoad } from "../../print/printOnLoad";
 import { runPrintLine } from "./printLine";
 import { useReportAgent } from "../../shell/reportAgent";
 
@@ -44,9 +45,16 @@ export function RunPage({ runId }: { runId: string }) {
     const [hidePassed, setHidePassed] = useHidePassed();
     const loadedRun = state.kind === "loaded" ? state.results.run : null;
     const { checks: unstable } = useUnstableChecks(loadedRun?.agent ?? null, loadedRun === null ? [] : [loadedRun.agentVersionId]);
-    useReportAgent(loadedRun?.agent ?? null);
-    useScrollToHash(state.kind === "loaded");
-    usePrintOnLoad(state.kind === "loaded");
+    const reportAgent = useReportAgent(loadedRun?.agent ?? null);
+    const showRun = useCallback(() => {
+        const stopReporting = reportAgent();
+        scrollToHash();
+        const cancelPrint = printOnLoad();
+        return () => {
+            stopReporting();
+            cancelPrint();
+        };
+    }, [reportAgent]);
 
     if (state.kind === "loading") return <Spinner label="Loading results" />;
     if (state.kind === "error") {
@@ -69,7 +77,7 @@ export function RunPage({ runId }: { runId: string }) {
     const turnTime = durationSummary(state.results, filtered ? "Turn time (all scenarios)" : "Turn time");
     return (
         <>
-            <div className="flex flex-col gap-4">
+            <div ref={showRun} className="flex flex-col gap-4">
                 <div className="no-print flex flex-wrap items-center gap-2.5">
                     <Anchor href="/">Agents</Anchor>/<Anchor href={agentEvaluationHref(run.agent)}>{run.agent}</Anchor>
                 </div>
