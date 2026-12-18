@@ -16,7 +16,6 @@ import { VerdictMessage } from "../../verdict/VerdictMessage";
 
 export function ConversationPage({ conversationId }: { conversationId: string }) {
     const query = useQuery(conversationQuery(conversationId));
-    useReportAgent(query.data?.conversation.agent ?? null);
     return (
         <Page query={query} notFound={`There is no conversation ${conversationId}.`}>
             {(detail) => <View detail={detail} />}
@@ -27,8 +26,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
 function View({ detail }: { detail: ConversationDetail }) {
     const { conversation, turns } = detail;
     const evidence = failedEvidence(detail.checks ?? []);
+    const reportAgent = useReportAgent(conversation.agent);
     return (
-        <div className="flex flex-col gap-4">
+        <div ref={reportAgent} className="flex flex-col gap-4">
             <div className="no-print flex flex-wrap items-center gap-2.5">
                 <Anchor href="/">Agents</Anchor>/<Anchor href={agentMonitoringHref(conversation.agent)}>{conversation.agent}</Anchor>
             </div>

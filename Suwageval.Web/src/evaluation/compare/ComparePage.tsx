@@ -64,7 +64,7 @@ import { WhatDiffers } from "./WhatDiffers";
 import { agentEvaluationHref } from "../../routes/links";
 import { useReportAgent } from "../../shell/reportAgent";
 import { PrintButton } from "../../print/PrintButton";
-import { usePrintOnLoad } from "../../print/usePrintOnLoad";
+import { printOnLoad } from "../../print/printOnLoad";
 
 const PRINT_WIDTHS = {
     "--print-label-width": `${String(PRINT_LABEL_COLUMN_WIDTH)}px`,
@@ -105,7 +105,24 @@ function Loaded({
     onBaseline: (runId: string) => void;
 }) {
     const agent = comparison.agent;
-    useReportAgent(agent);
+    const reportAgent = useReportAgent(agent);
+    return (
+        <div ref={reportAgent} className="contents">
+            <LoadedVersions selection={selection} comparison={comparison} onBaseline={onBaseline} />
+        </div>
+    );
+}
+
+function LoadedVersions({
+    selection,
+    comparison,
+    onBaseline,
+}: {
+    selection: ValidSelection;
+    comparison: RunComparison;
+    onBaseline: (runId: string) => void;
+}) {
+    const agent = comparison.agent;
     const versionIds = [...new Set(comparison.runs.map((column) => column.run.agentVersionId))];
     const base = useQuery(comparedVersionsQuery(agent, versionIds));
 
@@ -144,7 +161,6 @@ function View({
     const [byTag, setByTag] = useState(false);
     const [selectedTags, selectTags] = useTagFilter();
     const [open, toggleOpen] = useOpenScenarios();
-    usePrintOnLoad(true);
     const filtered = selectedTags.length > 0;
     const columns = variants.runs.length;
     const tagged = variants.scenarios.filter((scenario) => keepsTags(scenario.tags, selectedTags));
@@ -163,7 +179,7 @@ function View({
     };
 
     return (
-        <div className="flex flex-col gap-4">
+        <div ref={printOnLoad} className="flex flex-col gap-4">
             <div className="no-print flex flex-wrap items-center gap-2.5">
                 <Anchor href="/">Agents</Anchor>/<Anchor href={agentEvaluationHref(variants.agent)}>{variants.agent}</Anchor>
             </div>

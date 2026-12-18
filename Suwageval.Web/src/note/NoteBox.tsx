@@ -1,13 +1,16 @@
 import { Alert, Button, Textarea } from "@maniumek/suwfrontkit";
 import { IconCheck, IconInfoCircle, IconNotes, IconPencil } from "@tabler/icons-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 
 import { messageOf } from "../api/client";
 import { NOTE_MAX_LENGTH, normalizeNote, noteProblem } from "./note";
 
 const NOTE_SAVE_DELAY_MS = 800;
 
-type SaveState = { kind: "saved" } | { kind: "saving" } | { kind: "failed"; message: string };
+interface SaveState {
+    saved: string | null;
+    failure: string | null;
+}
 
 export function NoteBox({
     initial,
@@ -18,40 +21,35 @@ export function NoteBox({
     save: (note: string | null) => Promise<void>;
     placeholder: string;
 }) {
-    const [saved, setSaved] = useState(normalizeNote(initial));
+    const [{ saved, failure }, saveNote, saving] = useActionState(
+        async (current: SaveState, note: string | null): Promise<SaveState> => {
+            if (note === current.saved) return current;
+            try {
+                await save(note);
+                return { saved: note, failure: null };
+            } catch (error) {
+                return { saved: current.saved, failure: messageOf(error) };
+            }
+        },
+        { saved: normalizeNote(initial), failure: null },
+    );
     const [draft, setDraft] = useState(initial ?? "");
     const [editing, setEditing] = useState(false);
-    const [state, setState] = useState<SaveState>({ kind: "saved" });
-    const [failedFor, setFailedFor] = useState<string | null>(null);
-    const inFlight = useRef(false);
+    const pendingSave = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const wanted = normalizeNote(draft);
     const problem = noteProblem(draft);
 
-    const saveNow = useEffectEvent((note: string | null) => save(note));
-
-    useEffect(() => {
-        if (wanted === saved || problem !== null || inFlight.current || failedFor === draft) return;
-        const timer = setTimeout(() => {
-            inFlight.current = true;
-            setState({ kind: "saving" });
-            saveNow(wanted).then(
-                () => {
-                    inFlight.current = false;
-                    setSaved(wanted);
-                    setState({ kind: "saved" });
-                },
-                (failure: unknown) => {
-                    inFlight.current = false;
-                    setFailedFor(draft);
-                    setState({ kind: "failed", message: messageOf(failure) });
-                },
-            );
+    const changeDraft = (next: string) => {
+        setDraft(next);
+        clearTimeout(pendingSave.current);
+        if (noteProblem(next) !== null) return;
+        pendingSave.current = setTimeout(() => {
+            startTransition(() => {
+                saveNote(normalizeNote(next));
+            });
         }, NOTE_SAVE_DELAY_MS);
-        return () => {
-            clearTimeout(timer);
-        };
-    }, [wanted, saved, problem, draft, failedFor]);
+    };
 
     if (!editing && saved === null) {
         return (
@@ -85,7 +83,7 @@ export function NoteBox({
                                 value={draft}
                                 aria-invalid={problem !== null}
                                 onChange={(event) => {
-                                    setDraft(event.currentTarget.value);
+                                    changeDraft(event.currentTarget.value);
                                 }}
                                 onKeyDown={(event) => {
                                     if (event.key === "Escape") setEditing(false);
@@ -95,12 +93,16 @@ export function NoteBox({
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                     <p
-                                        className={`text-xs ${state.kind === "failed" ? "text-destructive" : "text-muted-foreground"}`}
+                                        className={`text-xs ${!saving && failure !== null ? "text-destructive" : "text-muted-foreground"}`}
                                         role="status"
                                     >
-                                        {state.kind === "saving" && "Saving…"}
-                                        {state.kind === "saved" && (wanted === saved ? "Saved" : "Not saved yet")}
-                                        {state.kind === "failed" && `Could not save: ${state.message}`}
+                                        {saving
+                                            ? "Saving…"
+                                            : failure !== null
+                                              ? `Could not save: ${failure}`
+                                              : wanted === saved
+                                                ? "Saved"
+                                                : "Not saved yet"}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
                                         · {String(draft.trim().length)} / {String(NOTE_MAX_LENGTH)}
