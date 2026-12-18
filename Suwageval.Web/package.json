@@ -24,7 +24,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@maniumek/suwgate": "0.40.6",
+        "@maniumek/suwgate": "0.41.0",
         "@playwright/test": "^1.63.0",
         "@types/node": "^26.6.4",
         "@types/react": "^19.3.0",
